@@ -167,7 +167,7 @@ function neonNode(
   let out = small
     ? `<g opacity="0.2">${outline(`fill:none;stroke:${color};stroke-width:5;filter:url(#${id}-fq${f})`)}</g>`
     : `<g opacity="0.55">${outline(`fill:none;stroke:url(#${id}-g${k});stroke-width:7;filter:url(#${id}-fq${f})`)}</g>`;
-  out += lit(outline(`fill:none;stroke:currentColor;stroke-width:18;filter:url(#${id}-fl${f})`));
+  out += lit(outline(`fill:none;stroke:currentColor;stroke-width:10;filter:url(#${id}-fl${f})`));
   const own = userStyle(d, n);
   const base = small ? 'fill:#0b0d12;stroke:#2f3541;stroke-width:2' : `fill:#06080e;stroke:url(#${id}-g${k});stroke-width:2.6`;
   out += outline(own ? `${base};${own}` : base);
@@ -177,7 +177,7 @@ function neonNode(
     out += outline(`fill:url(#${id}-hb${k});stroke:none`, 2);
     out += outline(`fill:url(#${id}-d${size === 'main' ? 's' : 'f'}${k});stroke:none`, 8);
   }
-  out += lit(outline('fill:currentColor;fill-opacity:.16;stroke:currentColor;stroke-width:6'));
+  out += lit(outline('fill:currentColor;fill-opacity:.1;stroke:currentColor;stroke-width:2.8'));
   out += hooks?.node?.(n.id) ?? '';
   // The large icon gets a finer stroke, so it does not look heavier than the others.
   if (box?.icon && look?.icon) out += iconMarkup(look.icon, box.icon.x, box.icon.y, box.icon.size, color, size === 'main' ? 1.45 : 1.7);
@@ -278,8 +278,8 @@ export function renderNeonStructure(d: FlowDiagram, l: FlowLayout, id: string, h
     const pad = 60;
     const x = Math.min(...xs) - pad;
     const y = Math.min(...ys) - pad;
-    edgeFilters.push(blur(`${id}-fe${i}`, x, y, Math.max(...xs) - x + pad, Math.max(...ys) - y + pad, 10));
-    lit += `<g class="vc-nx-edge-lit" data-vc-lit="${esc(e.id)}" opacity="${n3(neonEdgeLevel(frame, e.id))}">${line(width + 16, `;filter:url(#${id}-fe${i})`)}${line(width + 4)}<path d="${path}" style="fill:none;stroke:#ffffff;stroke-width:2.8;stroke-linecap:round;opacity:.85${dash}"/>${heads}${hooks?.lit?.(e.id) ?? ''}</g>`;
+    edgeFilters.push(blur(`${id}-fe${i}`, x, y, Math.max(...xs) - x + pad, Math.max(...ys) - y + pad, 5));
+    lit += `<g class="vc-nx-edge-lit" data-vc-lit="${esc(e.id)}" opacity="${n3(neonEdgeLevel(frame, e.id))}">${line(width + 5.8, `;filter:url(#${id}-fe${i})`)}${line(width + 0.4)}<path d="${path}" style="fill:none;stroke:#ffffff;stroke-width:1;stroke-linecap:round;opacity:.85${dash}"/>${heads}${hooks?.lit?.(e.id) ?? ''}</g>`;
   });
 
   const states = channelsOf(d, frame);
@@ -305,7 +305,7 @@ export function renderNeonStructure(d: FlowDiagram, l: FlowLayout, id: string, h
     }
   });
   sizes.forEach(([w, h], f) => {
-    for (const [name, deviation] of [['q', 8], ['l', 18]] as const) {
+    for (const [name, deviation] of [['q', 8], ['l', 8]] as const) {
       const pad = deviation * 4;
       defs += blur(`${id}-f${name}${f}`, -w / 2 - pad, -h / 2 - pad, w + pad * 2, h + pad * 2, deviation);
     }

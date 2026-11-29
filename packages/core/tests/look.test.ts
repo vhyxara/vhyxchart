@@ -306,6 +306,24 @@ describe('neon drawing', () => {
     }
   });
 
+  it('keeps the glow of activity thin, and adds the same widths to a thick line', () => {
+    const { d, l } = neon('  a --> b\n  a ==> c', 'LR');
+    const doc = parseXml(renderSvg(d, l));
+    const widthOf = (el: { getAttribute(name: string): string | null }): number => Number(/stroke-width:([\d.]+)/.exec(el.getAttribute('style')!)![1]);
+    const lit = (id: string): number[] => [...doc.querySelectorAll(`[data-vc-lit="${id}"] path`)].slice(0, 3).map(widthOf);
+    // Halo, colour, white centre; the arrow head has no stroke.
+    expect(lit('a->b')).toEqual([9, 3.6, 1]);
+    expect(lit('a->c')).toEqual([11.8, 6.4, 1]);
+    const box = [...doc.querySelectorAll('[data-vc-node="a"] [data-vc-glow="accent"] rect')];
+    expect(box.map(widthOf)).toEqual([10, 2.8]);
+    const deviation = (el: { getAttribute(name: string): string | null }): string => {
+      const id = /url\(#([^)]+)\)/.exec(el.getAttribute('style')!)![1];
+      return doc.querySelector(`filter[id="${id}"] feGaussianBlur`)!.getAttribute('stdDeviation')!;
+    };
+    expect(deviation(box[0]!)).toBe('8');
+    expect(deviation(doc.querySelector('[data-vc-lit="a->b"] path')!)).toBe('5');
+  });
+
   it('marks the active node and edge of a frame, and never scales a box', () => {
     const { diagram } = parse(source);
     const l = layout(diagram);
