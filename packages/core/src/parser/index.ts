@@ -4,6 +4,7 @@ import { Diagnostics, preprocess } from './common.js';
 import { isFlowHeader, parseFlow } from './flow.js';
 import { isSequenceHeader, parseSequence } from './sequence.js';
 import { isArrayHeader, parseArray } from './array.js';
+import { emptyPositions, type FlowPositions } from './positions.js';
 
 /** Result of parsing: always a diagram (possibly partial) plus diagnostics. */
 export interface ParseResult {
@@ -53,8 +54,36 @@ function validateFlowScenarios(d: FlowDiagram, diags: Diagnostics): void {
  * const { diagram, diagnostics } = parse('flowchart LR\n  A --> B');
  */
 export function parse(source: string): ParseResult {
+  return run(source).result;
+}
+
+/** A parse result with the place of every part in the source. */
+export interface PositionedParseResult extends ParseResult {
+  /** Null for sequence and array diagrams. */
+  positions: FlowPositions | null;
+}
+
+/**
+ * {@link parse}, also returning where each node, arrow, group, look line,
+ * setting and scenario step is written, as character ranges in `source`. The
+ * diagram and diagnostics are the same as those of `parse`.
+ *
+ * @example
+ * const { positions } = parseWithPositions('flowchart LR\r\n  A[Client] --> B');
+ * const first = positions!.mentions[0]!;
+ * source.slice(first.label!.start, first.label!.end); // 'Client'
+ */
+export function parseWithPositions(source: string): PositionedParseResult {
+  const positions = emptyPositions();
+  const { result, settings } = run(source, positions);
+  if (result.diagram.kind !== 'flow') return { ...result, positions: null };
+  if (settings) positions.settings = settings;
+  return { ...result, positions };
+}
+
+function run(source: string, positions?: FlowPositions): { result: ParseResult; settings: ReturnType<typeof preprocess>['settings'] } {
   const diags = new Diagnostics();
-  const { config, lines, lookLine } = preprocess(source, diags);
+  const { config, lines, lookLine, settings } = preprocess(source, diags);
   const first = lines[0]?.text ?? '';
   let diagram: Diagram;
   if (lines.length === 0) {
@@ -65,7 +94,7 @@ export function parse(source: string): ParseResult {
   } else if (isArrayHeader(first)) {
     diagram = parseArray(lines, config, diags);
   } else {
-    diagram = parseFlow(lines, config, diags);
+    diagram = parseFlow(lines, config, diags, positions);
     validateFlowScenarios(diagram, diags);
   }
   // `look` draws flowcharts only; state diagrams share the flow model but are their own type.
@@ -73,7 +102,7 @@ export function parse(source: string): ParseResult {
     delete diagram.config.look;
     diags.warn(ChartErrorCode.BAD_LOOK, lookLine ?? 1, '"look" applies to flowcharts only', 'The diagram is drawn without it.');
   }
-  return { diagram, diagnostics: diags.list };
+  return { result: { diagram, diagnostics: diags.list }, settings };
 }
 
 /**

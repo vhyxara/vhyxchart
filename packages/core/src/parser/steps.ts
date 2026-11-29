@@ -1,11 +1,15 @@
 import { ChartErrorCode } from '../errors.js';
 import type { CellValue, Step } from '../model.js';
 import { Diagnostics, normaliseLabel, parseDuration, parseState, splitIds, type SourceLine } from './common.js';
+import { inOrder, trimmed, type StepBlockPosition, type TravelClause } from './positions.js';
 
 /** Which vocabulary a scenario line may use. */
 export type StepDialect = 'flow' | 'array';
 
 const TRAVEL_ARROW = /\s*(?:-{1,2}>>?|=>|~>|→)\s*/;
+
+/** Separates `a -> b, c -> d` into clauses: a comma with an arrow somewhere after it. */
+const CLAUSE_COMMA = /\s*,\s*(?=[^,]*(?:-{1,2}>>?|=>|~>|→))/;
 
 function parseValue(text: string): CellValue {
   const t = text.trim();
@@ -147,7 +151,7 @@ export function parseStepLine(src: SourceLine, dialect: StepDialect, diags: Diag
   }
 
   // `a -> b, c -> d` parallel clauses, else a chain.
-  const clauses = text.split(/\s*,\s*(?=[^,]*(?:-{1,2}>>?|=>|~>|→))/);
+  const clauses = text.split(CLAUSE_COMMA);
   if (clauses.length > 1) {
     const parsed = clauses.map((c) => parseTravel(c, line));
     if (parsed.every((p): p is Step[] => p !== null)) {
@@ -158,10 +162,45 @@ export function parseStepLine(src: SourceLine, dialect: StepDialect, diags: Diag
   return parseTravel(text, line);
 }
 
+/** Where the clauses, ids, arrows and label of a travel line are written. */
+function travelPositions(src: SourceLine): TravelClause[] {
+  const { text, at } = src;
+  let clauses = text.split(CLAUSE_COMMA);
+  // As in `parseStepLine`: the commas separate clauses only if every part is a travel.
+  if (!clauses.every((c) => parseTravel(c, src.line) !== null)) clauses = [text];
+  return inOrder(text, 0, 0, clauses).map((clause) => {
+    const part = text.slice(clause.start, clause.end);
+    const base = at + clause.start;
+    const colon = findLabelColon(part);
+    const body = colon >= 0 ? part.slice(0, colon) : part;
+    const hops: TravelClause['hops'] = [];
+    const arrows: TravelClause['arrows'] = [];
+    let from = 0;
+    const hop = (to: number): void => {
+      const range = trimmed(body, base, from, to);
+      const written = body.slice(from, to);
+      hops.push({ range, ids: inOrder(written, base + from, 0, splitIds(written)) });
+    };
+    for (const m of body.matchAll(new RegExp(TRAVEL_ARROW, 'g'))) {
+      hop(m.index);
+      arrows.push(trimmed(body, base, m.index, m.index + m[0].length));
+      from = m.index + m[0].length;
+    }
+    hop(body.length);
+    return {
+      range: { start: base, end: at + clause.end },
+      hops,
+      arrows,
+      ...(colon >= 0 ? { label: trimmed(part, base, colon + 1, part.length) } : {}),
+    };
+  });
+}
+
 /**
  * Parses a block of scenario lines, handling `together`/`parallel` … `end`.
  * @param lines - Lines after the `scenario` header.
  * @param start - Index of the first step line.
+ * @param positions - Filled with where each line is written, when given.
  * @returns Parsed steps and the index after the block.
  */
 export function parseStepBlock(
@@ -170,21 +209,36 @@ export function parseStepBlock(
   dialect: StepDialect,
   diags: Diagnostics,
   isTerminator: (text: string) => boolean,
+  positions?: StepBlockPosition,
 ): { steps: Step[]; next: number } {
   const steps: Step[] = [];
   let i = start;
   while (i < lines.length) {
     const src = lines[i] as SourceLine;
     const lower = src.text.toLowerCase();
-    if (lower === 'end') return { steps, next: i + 1 };
+    const range = { start: src.at, end: src.at + src.text.length };
+    if (lower === 'end') {
+      if (positions) positions.end = range;
+      return { steps, next: i + 1 };
+    }
     if (isTerminator(src.text)) return { steps, next: i };
     if (lower === 'together' || lower === 'parallel' || lower === 'par' || lower === 'at the same time') {
-      const inner = parseStepBlock(lines, i + 1, dialect, diags, isTerminator);
+      const body: StepBlockPosition | undefined = positions && { items: [], count: [] };
+      const inner = parseStepBlock(lines, i + 1, dialect, diags, isTerminator, body);
+      if (positions && body) {
+        positions.items.push({ kind: 'block', range, line: src.line, body });
+        positions.count.push(1);
+      }
       steps.push({ kind: 'parallel', steps: inner.steps, line: src.line });
       i = inner.next;
       continue;
     }
     const parsed = parseStepLine(src, dialect, diags);
+    if (positions) {
+      const travels = parsed?.[0]?.kind === 'travel' || parsed?.[0]?.kind === 'parallel';
+      positions.items.push({ kind: 'step', range, line: src.line, ...(travels ? { clauses: travelPositions(src) } : {}) });
+      positions.count.push(parsed?.length ?? 0);
+    }
     if (parsed === null) {
       diags.error(
         ChartErrorCode.UNKNOWN_STATEMENT,

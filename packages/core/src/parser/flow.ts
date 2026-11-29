@@ -15,6 +15,7 @@ import type {
 } from '../model.js';
 import { Diagnostics, normaliseLabel, splitIds, unquote, type SourceLine } from './common.js';
 import { parseStepBlock } from './steps.js';
+import { inOrder, trimmed, type DeclarationPosition, type FlowPositions, type Range, type StatementKind, type StepBlockPosition } from './positions.js';
 import { isLookKey, lookHint, lookValue, LOOK_KEYS, type LookKey } from '../look.js';
 
 interface NodeRef {
@@ -22,9 +23,13 @@ interface NodeRef {
   label?: string;
   shape?: NodeShape;
   classes: string[];
+  /** Offsets within the statement. */
+  at: { id: Range; shape?: Range; label?: Range; classes?: Range };
 }
 
 interface EdgeOp {
+  /** Offsets within the statement. */
+  at: { operator: Range; label?: Range; form?: 'pipe' | 'inline' };
   stroke: EdgeStroke;
   head: EdgeHead;
   tail: EdgeHead;
@@ -89,7 +94,7 @@ class Scanner {
   }
 
   /** Reads a bracketed label and returns [label, shape]. */
-  readShape(): { label: string; shape: NodeShape } | null {
+  readShape(): { label: string; shape: NodeShape; at: Range; labelAt: Range } | null {
     // Several shapes share an opener (`[/` → parallelogram or trapezoid), so
     // among candidates with the longest matching opener pick the nearest closer.
     let best: { end: number; open: string; close: string; shape: NodeShape } | null = null;
@@ -109,9 +114,15 @@ class Scanner {
       if (!best || end < best.end) best = { end, open: s.open, close: s.close, shape: s.shape };
     }
     if (!best) return null;
-    const bodyStart = this.pos + best.open.length;
+    const start = this.pos;
+    const bodyStart = start + best.open.length;
     this.pos = best.end + best.close.length;
-    return { label: normaliseLabel(this.text.slice(bodyStart, best.end)), shape: best.shape };
+    return {
+      label: normaliseLabel(this.text.slice(bodyStart, best.end)),
+      shape: best.shape,
+      at: { start, end: this.pos },
+      labelAt: { start: bodyStart, end: best.end },
+    };
   }
 
   readClassSuffix(): string[] {
@@ -132,9 +143,16 @@ class Scanner {
       this.pos = save;
       return null;
     }
+    const idAt = { start: this.pos - id.length, end: this.pos };
     const shape = id === '[*]' ? null : this.readShape();
+    const classStart = this.pos;
     const classes = this.readClassSuffix();
-    return { id, classes, ...(shape ? { label: shape.label, shape: shape.shape } : {}) };
+    const at: NodeRef['at'] = {
+      id: idAt,
+      ...(shape ? { shape: shape.at, label: shape.labelAt } : {}),
+      ...(this.pos > classStart ? { classes: { start: classStart, end: this.pos } } : {}),
+    };
+    return { id, classes, at, ...(shape ? { label: shape.label, shape: shape.shape } : {}) };
   }
 
   /** Reads `A & B & C`. */
@@ -170,8 +188,12 @@ class Scanner {
       /^(<)?==\s+(.+?)\s+(={2,}[>ox]|={3,})(?=\s|[A-Za-z0-9_[(]|$)/.exec(rest);
     if (inline) {
       const closer = inline[3] ?? '';
+      const start = this.pos;
       this.pos += inline[0].length;
+      const written = inline[2] ?? '';
+      const labelStart = start + inline[0].indexOf(written, (inline[1] ?? '').length + 2);
       return {
+        at: { operator: { start, end: this.pos }, label: { start: labelStart, end: labelStart + written.length }, form: 'inline' },
         stroke: closer.includes('=') ? 'thick' : closer.includes('.') ? 'dotted' : 'solid',
         head: headOf(closer),
         tail: inline[1] ? 'arrow' : 'none',
@@ -184,8 +206,10 @@ class Scanner {
     const headChar = op[3];
     // `A --- B`, `A === B`, `A -.- B` are valid without a head; `--`/`==` alone are not.
     if (!headChar && (body === '--' || body === '==')) return null;
+    const start = this.pos;
     this.pos += op[0].length;
     const edge: EdgeOp = {
+      at: { operator: { start, end: this.pos } },
       stroke: body.startsWith('~') ? 'invisible' : body.startsWith('=') ? 'thick' : body.includes('.') ? 'dotted' : 'solid',
       head: headChar === '>' ? 'arrow' : headChar === 'o' ? 'circle' : headChar === 'x' ? 'cross' : 'none',
       tail: op[1] === '<' ? 'arrow' : op[1] === 'o' ? 'circle' : op[1] === 'x' ? 'cross' : 'none',
@@ -195,6 +219,8 @@ class Scanner {
       const end = this.text.indexOf('|', this.pos + 1);
       if (end > 0) {
         edge.label = normaliseLabel(this.text.slice(this.pos + 1, end));
+        edge.at.label = { start: this.pos + 1, end };
+        edge.at.form = 'pipe';
         this.pos = end + 1;
       }
     }
@@ -294,7 +320,7 @@ export function isFlowHeader(text: string): boolean {
  * Parses a flowchart / architecture / state diagram.
  * Mermaid flowchart syntax is accepted as-is; `scenario` blocks add motion.
  */
-export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, diags: Diagnostics): FlowDiagram {
+export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, diags: Diagnostics, positions?: FlowPositions): FlowDiagram {
   const nodes = new Map<string, FlowNode>();
   const edges: FlowEdge[] = [];
   const groups: FlowGroup[] = [];
@@ -308,6 +334,48 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
   let isState = false;
   let i = 0;
 
+  // Recording of source positions; does nothing unless they are asked for.
+  const openGroups: number[] = [];
+  const statement = (src: SourceLine, kind: StatementKind): number => {
+    if (!positions) return -1;
+    const range = { start: src.at, end: src.at + src.text.length };
+    return positions.statements.push({ kind, range, line: src.line, depth: groupStack.length }) - 1;
+  };
+  const shift = (src: SourceLine, r: Range): Range => ({ start: src.at + r.start, end: src.at + r.end });
+  /** Notes where `ref` is written; returns the mention's index. */
+  const mention = (src: SourceLine, index: number, node: string, ref: NodeRef): number => {
+    if (!positions) return -1;
+    const { id, shape, label, classes } = ref.at;
+    const end = (classes ?? shape ?? id).end;
+    return (
+      positions.mentions.push({
+        node,
+        statement: index,
+        range: shift(src, { start: id.start, end }),
+        id: shift(src, id),
+        ...(shape ? { shape: shift(src, shape) } : {}),
+        ...(label ? { label: shift(src, label) } : {}),
+        ...(classes ? { classes: shift(src, classes) } : {}),
+      }) - 1
+    );
+  };
+  const declarations = (src: SourceLine, from: number): DeclarationPosition[] => {
+    const out: DeclarationPosition[] = [];
+    let at = from;
+    for (const part of splitStyleParts(src.text.slice(from))) {
+      const colon = part.indexOf(':');
+      if (colon > 0) {
+        out.push({
+          range: trimmed(src.text, src.at, at, at + part.length),
+          key: trimmed(src.text, src.at, at, at + colon),
+          value: trimmed(src.text, src.at, at + colon + 1, at + part.length),
+        });
+      }
+      at += part.length + 1;
+    }
+    return out;
+  };
+
   const first = lines[0];
   const header = first ? HEADER.exec(first.text) : null;
   if (header) {
@@ -319,6 +387,7 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
     else if (kind === 'architecture' || kind === 'arch') direction = 'LR';
     const inlineTitle = (header[3] ?? '').trim();
     if (inlineTitle && !config.title) config.title = unquote(inlineTitle);
+    statement(first as SourceLine, 'header');
     i = 1;
   }
 
@@ -371,8 +440,20 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
     if (isScenarioHeader(text)) {
       const m = /^(?:scenario|play|story)\s*:?\s*(.*)$/i.exec(text);
       const name = unquote((m?.[1] ?? '').replace(/\s+loop$/i, '')) || `Scenario ${scenarios.length + 1}`;
-      const block = parseStepBlock(lines, i + 1, 'flow', diags, isScenarioHeader);
+      const body: StepBlockPosition | undefined = positions && { items: [], count: [] };
+      const index = statement(src, 'scenario');
+      const block = parseStepBlock(lines, i + 1, 'flow', diags, isScenarioHeader, body);
       scenarios.push({ name, steps: block.steps, line });
+      if (positions && body) {
+        const written = (m?.[1] ?? '').replace(/\s+loop$/i, '');
+        const start = text.length - (m?.[1] ?? '').length;
+        positions.scenarios.push({
+          statement: index,
+          header: { start: src.at, end: src.at + text.length },
+          ...(written ? { name: { start: src.at + start, end: src.at + start + written.length } } : {}),
+          body,
+        });
+      }
       i = block.next;
       continue;
     }
@@ -385,6 +466,19 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
       const label = withLabel ? normaliseLabel(withLabel[2] ?? '') : normaliseLabel(spec);
       const parent = groupStack[groupStack.length - 1];
       groups.push({ id, label, classes: [], line, ...(parent !== undefined ? { parent } : {}) });
+      const index = statement(src, 'group-start');
+      if (positions) {
+        const at = text.length - (sub[1] ?? '').length;
+        const bracket = text.indexOf('[', at);
+        openGroups.push(
+          positions.groups.push({
+            statement: index,
+            start: { start: src.at, end: src.at + text.length },
+            ...(withLabel || /^[\w-]+$/.test(spec) ? { id: { start: src.at + at, end: src.at + at + id.length } } : {}),
+            label: withLabel ? { start: src.at + bracket + 1, end: src.at + text.length - 1 } : { start: src.at + at, end: src.at + text.length },
+          }) - 1,
+        );
+      }
       groupStack.push(id);
       i++;
       continue;
@@ -392,6 +486,9 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
     if (lower === 'end') {
       if (groupStack.length === 0) diags.warn(ChartErrorCode.UNEXPECTED_END, line, '"end" without a matching subgraph');
       groupStack.pop();
+      const index = statement(src, 'group-end');
+      const closed = positions?.groups[openGroups.pop() ?? -1];
+      if (closed) Object.assign(closed, { endStatement: index, end: { start: src.at, end: src.at + text.length } });
       i++;
       continue;
     }
@@ -401,6 +498,7 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
         const d = (dirLine[1] ?? 'TB').toUpperCase();
         direction = d === 'TD' ? 'TB' : (d as Direction);
       }
+      statement(src, 'direction');
       i++;
       continue;
     }
@@ -410,6 +508,18 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
       for (const name of splitIds(classDef[1] ?? '')) {
         classDefs[name] = { ...classDefs[name], ...style };
         readLook(classLooks, name, style, line, lookWarned, diags);
+      }
+      const index = statement(src, 'classDef');
+      if (positions) {
+        const names = classDef[1] ?? '';
+        const rest = text.length - (classDef[2] ?? '').length;
+        positions.looks.push({
+          kind: 'classDef',
+          statement: index,
+          range: { start: src.at, end: src.at + text.length },
+          targets: inOrder(text, src.at, text.indexOf(names, 8), splitIds(names)),
+          declarations: declarations(src, rest),
+        });
       }
       i++;
       continue;
@@ -423,6 +533,18 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
         else if (group) group.classes.push(cls[2] ?? '');
         else diags.warn(ChartErrorCode.UNKNOWN_NODE, line, `class: unknown node "${id}"`);
       }
+      const index = statement(src, 'class');
+      if (positions) {
+        const ids = cls[1] ?? '';
+        positions.looks.push({
+          kind: 'class',
+          statement: index,
+          range: { start: src.at, end: src.at + text.length },
+          targets: inOrder(text, src.at, text.indexOf(ids, 5), splitIds(ids)),
+          className: { start: src.at + text.length - (cls[2] ?? '').length, end: src.at + text.length },
+          declarations: [],
+        });
+      }
       i++;
       continue;
     }
@@ -434,26 +556,42 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
         Object.assign(node.style, decl);
         readLook(nodeLooks, node.id, decl, line, lookWarned, diags);
       } else diags.warn(ChartErrorCode.UNKNOWN_NODE, line, `style: unknown node "${style[1]}"`);
+      const index = statement(src, 'style');
+      if (positions) {
+        positions.looks.push({
+          kind: 'style',
+          statement: index,
+          range: { start: src.at, end: src.at + text.length },
+          targets: inOrder(text, src.at, 5, [style[1] ?? '']),
+          declarations: declarations(src, text.length - (style[2] ?? '').length),
+        });
+      }
       i++;
       continue;
     }
     if (/^(click|linkStyle|accTitle|accDescr|title)\b/i.test(text)) {
       const t = /^title\s*:?\s*(.+)$/i.exec(text);
       if (t && !config.title) config.title = unquote(t[1] ?? '');
+      statement(src, 'other');
       i++;
       continue;
     }
     // State diagram: `state "Long label" as id` and `id : description`
     const stateAlias = /^state\s+"(.+)"\s+as\s+([\w-]+)$/i.exec(text);
     if (stateAlias) {
-      ensureNode({ id: stateAlias[2] ?? '', label: normaliseLabel(stateAlias[1] ?? ''), shape: 'round', classes: [] }, line, 'source');
+      const alias = stateAlias[2] ?? '';
+      const at = { id: { start: text.length - alias.length, end: text.length }, label: { start: text.indexOf('"') + 1, end: text.lastIndexOf('"') } };
+      const ref: NodeRef = { id: alias, label: normaliseLabel(stateAlias[1] ?? ''), shape: 'round', classes: [], at };
+      mention(src, statement(src, 'state'), ensureNode(ref, line, 'source'), ref);
       i++;
       continue;
     }
     if (isState) {
       const desc = /^([\w-]+)\s*:\s*(.+)$/.exec(text);
       if (desc && !/--|==|-\./.test(text)) {
-        ensureNode({ id: desc[1] ?? '', label: normaliseLabel(desc[2] ?? ''), classes: [] }, line, 'source');
+        const at = { id: { start: 0, end: (desc[1] ?? '').length }, label: { start: text.length - (desc[2] ?? '').length, end: text.length } };
+        const ref: NodeRef = { id: desc[1] ?? '', label: normaliseLabel(desc[2] ?? ''), classes: [], at };
+        mention(src, statement(src, 'state'), ensureNode(ref, line, 'source'), ref);
         i++;
         continue;
       }
@@ -461,13 +599,16 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
 
     // Node / edge chain
     const scanner = new Scanner(text);
-    let left = scanner.readGroup();
+    const left = scanner.readGroup();
     if (!left) {
+      statement(src, 'unknown');
       diags.error(ChartErrorCode.UNKNOWN_STATEMENT, line, `Cannot read "${text}"`, 'Examples: A[Client] --> B[API] · subgraph api [API] … end · scenario Happy path');
       i++;
       continue;
     }
+    const index = statement(src, 'nodes');
     let leftIds = left.map((r) => ensureNode(r, line, 'source'));
+    let leftMentions = left.map((r, k) => mention(src, index, leftIds[k] as string, r));
     let lastEdgeStart = edges.length;
     let ok = true;
     while (!scanner.done()) {
@@ -477,6 +618,8 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
         for (let k = lastEdgeStart; k < edges.length; k++) {
           const e = edges[k];
           if (e) e.label = label;
+          const arrow = positions?.arrows[k];
+          if (arrow) Object.assign(arrow, { label: trimmed(text, src.at, scanner.pos + 1, text.length), labelForm: 'colon' });
         }
         scanner.pos = scanner.text.length;
         break;
@@ -493,9 +636,21 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
       }
       const rightIds = right.map((r) => ensureNode(r, line, 'target'));
       lastEdgeStart = edges.length;
-      for (const a of leftIds) for (const b of rightIds) addEdge(a, b, op, line);
-      left = right;
+      const rightMentions = right.map((r, k) => mention(src, index, rightIds[k] as string, r));
+      for (const [x, a] of leftIds.entries()) {
+        for (const [y, b] of rightIds.entries()) {
+          addEdge(a, b, op, line);
+          positions?.arrows.push({
+            statement: index,
+            from: leftMentions[x] as number,
+            to: rightMentions[y] as number,
+            operator: shift(src, op.at.operator),
+            ...(op.at.label ? { label: shift(src, op.at.label), labelForm: op.at.form ?? 'pipe' } : {}),
+          });
+        }
+      }
       leftIds = rightIds;
+      leftMentions = rightMentions;
     }
     if (!ok) {
       diags.error(
