@@ -205,9 +205,31 @@ function headOf(closer: string): EdgeHead {
   return last === '>' ? 'arrow' : last === 'o' ? 'circle' : last === 'x' ? 'cross' : 'none';
 }
 
+/**
+ * Splits on commas outside brackets, so `fill:rgb(255,0,0)` stays whole.
+ * Text with unbalanced brackets is split on every comma.
+ */
+function splitStyleParts(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text.length && depth >= 0; i++) {
+    const ch = text[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    else if (ch === ',' && depth === 0) {
+      out.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (depth !== 0) return text.split(',');
+  out.push(text.slice(start));
+  return out;
+}
+
 function parseStyleList(text: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const part of text.split(',')) {
+  for (const part of splitStyleParts(text)) {
     const colon = part.indexOf(':');
     if (colon <= 0) continue;
     const key = part.slice(0, colon).trim();
