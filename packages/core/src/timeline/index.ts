@@ -41,6 +41,8 @@ export interface Timeline {
   steps: TimelineStep[];
   /** Initial array values (array diagrams). */
   initialValues: CellValue[];
+  /** The diagram's speed, for effects timed in milliseconds at speed 1. */
+  speed?: number;
 }
 
 const BASE = {
@@ -55,6 +57,9 @@ const BASE = {
   mark: 380,
   pointer: 380,
 };
+
+/** How fast a travelled edge lights up and then fades to half, in ms at speed 1. */
+export const GLOW = { edgeRise: 150, edgeFall: 300 } as const;
 
 function edgeFor(d: FlowDiagram, from: string, to: string): { id: string; reverse: boolean } | null {
   const forward = d.edges.find((e) => e.from === from && e.to === to);
@@ -223,6 +228,7 @@ export function compileTimeline(diagram: Diagram, scenarioIndex = 0): Timeline {
     actions,
     steps,
     initialValues: diagram.kind === 'array' ? diagram.values : [],
+    speed,
   };
 }
 
@@ -249,6 +255,10 @@ export interface Frame {
   tokens: Array<{ edgeId: string; progress: number; reverse: boolean; label?: string }>;
   notes: Array<{ target?: string; text: string; opacity: number }>;
   caption?: string;
+  /** Node → how far the glow of its current state has risen (0..1). */
+  nodeGlow?: Record<string, number>;
+  /** Edge → glow (0..1): rises as it is first travelled, then settles at half. */
+  edgeGlow?: Record<string, number>;
   /** Sequence: message index → draw progress (0..1). Missing = not yet sent. */
   messages: Record<number, number>;
   revealed: Record<string, true>;
@@ -284,6 +294,12 @@ export function frameAt(timeline: Timeline, t: number): Frame {
     messages: {},
     revealed: {},
   };
+  const nodeGlow: Record<string, number> = {};
+  const edgeGlow: Record<string, number> = {};
+  frame.nodeGlow = nodeGlow;
+  frame.edgeGlow = edgeGlow;
+  const rise = GLOW.edgeRise / (timeline.speed ?? 1);
+  const fall = GLOW.edgeFall / (timeline.speed ?? 1);
   const isArray = timeline.initialValues.length > 0;
   const items = new Map<number, ArrayItem>();
   const slotOf: number[] = [];
@@ -305,7 +321,10 @@ export function frameAt(timeline: Timeline, t: number): Frame {
     if (a.start < t) frame.stepIndex = Math.max(frame.stepIndex, a.step);
     const act = a.action;
     switch (act.kind) {
-      case 'travel':
+      case 'travel': {
+        const reached = clamp01((Math.min(t, a.end) - a.start) / rise);
+        const settled = reached - (reached - Math.min(reached, 0.5)) * clamp01((t - a.end) / fall);
+        edgeGlow[act.edgeId] = Math.max(edgeGlow[act.edgeId] ?? 0, settled);
         if (running) {
           frame.tokens.push({ edgeId: act.edgeId, progress: easeInOut(p), reverse: act.reverse, ...(act.label ? { label: act.label } : {}) });
           frame.activeEdges[act.edgeId] = 1;
@@ -313,7 +332,10 @@ export function frameAt(timeline: Timeline, t: number): Frame {
           frame.visitedEdges[act.edgeId] = true;
         }
         break;
+      }
       case 'state':
+        // A repeated state keeps its glow; a new one rises from nothing.
+        nodeGlow[act.node] = frame.nodeStates[act.node] === act.state ? Math.max(nodeGlow[act.node] ?? 0, p) : p;
         frame.nodeStates[act.node] = act.state;
         break;
       case 'pulse':
@@ -328,6 +350,8 @@ export function frameAt(timeline: Timeline, t: number): Frame {
       case 'reset':
         frame.nodeStates = {};
         frame.visitedEdges = {};
+        for (const key of Object.keys(nodeGlow)) delete nodeGlow[key];
+        for (const key of Object.keys(edgeGlow)) delete edgeGlow[key];
         notes.clear();
         if (frame.array) {
           frame.array.marks = {};
