@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const NAMES = [
   // developer
-  'bot', 'code', 'terminal', 'git-branch', 'git-pull-request', 'bug', 'package', 'webhook',
+  'bot', 'code', 'terminal', 'square-terminal', 'git-branch', 'git-pull-request', 'bug', 'package', 'webhook',
   'plug', 'cpu', 'layers', 
   // data and files
   'database', 'file-text', 'folder', 'table', 'search', 'download', 'chart-bar', 'chart-line',
