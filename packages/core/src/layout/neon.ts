@@ -75,8 +75,8 @@ interface Shared {
  * edge it matches, and never belongs to two groups.
  */
 function shareEdges(diagram: FlowDiagram, reversed: Set<string>): Map<string, Shared> {
-  const looks = new Map(diagram.nodes.map((n) => [n.id, n.look]));
-  const style = (e: FlowEdge): string => `${e.stroke} ${e.head} ${e.tail} ${neonColor(looks.get(e.to))}`;
+  const nodes = new Map(diagram.nodes.map((n) => [n.id, n]));
+  const style = (e: FlowEdge): string => `${e.stroke} ${e.head} ${e.tail} ${neonColor(nodes.get(e.to))}`;
   const keys = (e: FlowEdge): [string, string] => [`in ${e.to}\u0000${style(e)}`, `out ${e.from}\u0000${style(e)}`];
   const open = new Map<string, Shared>();
   const member = new Map<string, Shared>();
@@ -145,6 +145,17 @@ function assignLanes(bundles: Bundle[]): number {
     placed.push(next);
   }
   return lanes.length;
+}
+
+/**
+ * The corners of a shared trunk. A branch that leaves while others run further
+ * meets the trunk squarely, and then so does the junction itself; the outermost
+ * branches stay rounded.
+ */
+function squareCorners(bundle: Bundle, branch: number, trunk: number): { branch: boolean; junction: boolean } {
+  const others = bundle.shared === 'out' ? bundle.to : bundle.from;
+  const passes = (u: number): boolean => others.some((o) => (o - trunk) * (u - trunk) > 0 && Math.abs(o - trunk) > Math.abs(u - trunk) + 1);
+  return { branch: passes(branch), junction: others.some(passes) };
 }
 
 export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
@@ -381,11 +392,18 @@ export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
       const pts: Array<[number, number]> = [[cross, startV]];
       let lastBend: number | undefined;
       let firstBend: number | undefined;
+      const sharp: Array<[number, number]> = [];
       for (let i = 0; i + 1 < xs.length; i++) {
         const bundle = bundleOf.get(`${e.id} ${i}`);
         const next = xs[i + 1] as number;
         if (!bundle || Math.abs(next - cross) < 2) continue;
         const at = bendAt(upper.rank + i, bundle);
+        if (bundle.shared) {
+          const out = bundle.shared === 'out';
+          const square = squareCorners(bundle, out ? next : cross, out ? cross : next);
+          if (out ? square.junction : square.branch) sharp.push([cross, at]);
+          if (out ? square.branch : square.junction) sharp.push([next, at]);
+        }
         pts.push([cross, at], [next, at]);
         cross = next;
         firstBend ??= at;
@@ -395,7 +413,9 @@ export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
       const xy = pts.map(([c, r]) => toXY(c, r));
       if (reversed.has(e.id)) xy.reverse();
       const reserve = (head: FlowEdge['head']): number => (head === 'none' ? 0 : NEON.arrowGap + NEON.arrowLength + 2);
-      route = roundedRoute(xy, NEON.corner, reserve(e.tail), reserve(e.head));
+      const corners = sharp.map(([c, r]) => toXY(c, r));
+      const isSquare = (p: Point): boolean => corners.some((q) => Math.abs(p.x - q.x) < 0.01 && Math.abs(p.y - q.y) < 0.01);
+      route = roundedRoute(xy, NEON.corner, reserve(e.tail), reserve(e.head), isSquare);
       if (labelBoxes.has(e.id)) {
         // Put the label on the end that has fewer lines next to it.
         const k = portKey.get(e.id)!;

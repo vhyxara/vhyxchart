@@ -6,6 +6,7 @@ import type { Layout } from './layout/types.js';
 import { compileTimeline, frameAt, type Frame, type Timeline } from './timeline/index.js';
 import { hashId, renderDynamic, renderSvg } from './render/svg.js';
 import { renderAnimatedSvg } from './render/animate.js';
+import { neonEdgeLevel, neonNodeLevel, type GlowChannel } from './render/neon.js';
 
 /**
  * Player control icons: the Vhyxara media drawings (play, pause, skip-back, skip-forward from @vhyxui/icons),
@@ -249,6 +250,8 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
   const nodeEls = new Map<string, Element>();
   const edgeEls = new Map<string, Element>();
   const litEls = new Map<string, Element>();
+  /** `look: neon`: the glow elements inside each node. */
+  const glowEls = new Map<string, Element[]>();
   const msgEls = new Map<number, Element>();
   const revealEls = new Map<string, Element>();
   const cellEls = new Map<number, Element>();
@@ -427,12 +430,19 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
     nodeEls.clear();
     edgeEls.clear();
     litEls.clear();
+    glowEls.clear();
     msgEls.clear();
     revealEls.clear();
     cellEls.clear();
     svg?.querySelectorAll('[data-vc-node]').forEach((n) => nodeEls.set(n.getAttribute('data-vc-node') ?? '', n));
     svg?.querySelectorAll('[data-vc-edge]').forEach((n) => edgeEls.set(n.getAttribute('data-vc-edge') ?? '', n));
     svg?.querySelectorAll('[data-vc-lit]').forEach((n) => litEls.set(n.getAttribute('data-vc-lit') ?? '', n));
+    for (const [id, node] of nodeEls) glowEls.set(id, Array.from(node.querySelectorAll('[data-vc-glow]')));
+    // The neon canvas is black; the space around it in the stage matches.
+    const canvas = lay.kind === 'flow' && lay.look === 'neon' ? '#020204' : '';
+    for (const [part, slot] of [[stage, 'stage'], [caption, 'caption']] as const) {
+      if (!options.styles?.[slot]?.includes('background')) part.style.backgroundColor = canvas;
+    }
     svg?.querySelectorAll('[data-vc-msg]').forEach((n) => msgEls.set(Number(n.getAttribute('data-vc-msg')), n));
     svg?.querySelectorAll('[data-vc-reveal]').forEach((n) => revealEls.set(n.getAttribute('data-vc-reveal') ?? '', n));
     svg?.querySelectorAll('[data-vc-cell]').forEach((n) => cellEls.set(Number(n.getAttribute('data-vc-cell')), n));
@@ -517,15 +527,21 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
         if (!el) continue;
         const st = frame.nodeStates[n.id];
         setAttr(el, 'data-state', st && st !== 'idle' ? st : null);
-        const p = lay.look === 'neon' ? 0 : (frame.pulses[n.id] ?? 0);
-        setAttr(el, 'transform', `translate(${n.x},${n.y})${p > 0 ? ` scale(${(1 + p * 0.06).toFixed(3)})` : ''}`);
-      }
-      for (const els of [edgeEls, litEls]) {
-        for (const [id, el] of els) {
-          setAttr(el, 'data-active', frame.activeEdges[id] ? '' : null);
-          setAttr(el, 'data-visited', frame.visitedEdges[id] ? '' : null);
+        if (lay.look === 'neon') {
+          // Neon boxes never change size: activity is their glow.
+          const level = neonNodeLevel(frame, n.id);
+          setAttr(el, 'opacity', level.opacity < 1 ? String(level.opacity) : null);
+          for (const g of glowEls.get(n.id) ?? []) setAttr(g, 'opacity', level.glow[g.getAttribute('data-vc-glow') as GlowChannel].toFixed(3));
+        } else {
+          const p = frame.pulses[n.id] ?? 0;
+          setAttr(el, 'transform', `translate(${n.x},${n.y})${p > 0 ? ` scale(${(1 + p * 0.06).toFixed(3)})` : ''}`);
         }
       }
+      for (const [id, el] of edgeEls) {
+        setAttr(el, 'data-active', frame.activeEdges[id] ? '' : null);
+        setAttr(el, 'data-visited', frame.visitedEdges[id] ? '' : null);
+      }
+      for (const [id, el] of litEls) setAttr(el, 'opacity', neonEdgeLevel(frame, id).toFixed(3));
     } else if (lay.kind === 'sequence') {
       for (const [i, el] of msgEls) {
         const p = frame.messages[i];

@@ -5,7 +5,7 @@ import { measure } from '../layout/text.js';
 import type { Frame } from '../timeline/index.js';
 import { baseCss, BUILTIN_CLASSES } from './theme.js';
 import { classicLookCss, classicLookNode } from './look.js';
-import { neonCss, renderNeonStructure } from './neon.js';
+import { neonCss, renderNeonDynamic, renderNeonStructure } from './neon.js';
 
 /** Options for {@link renderSvg}. */
 export interface RenderOptions {
@@ -44,6 +44,10 @@ export interface RenderHooks {
   reveal?: (id: string) => string;
   /** Inserted after an array cell rect. */
   cell?: (index: number) => string;
+  /** `look: neon`: children of one glow element of a node. */
+  glow?: (id: string, channel: string) => string;
+  /** `look: neon`: children of an edge's glow element. */
+  lit?: (id: string) => string;
 }
 
 /** Escapes text for XML. */
@@ -162,7 +166,8 @@ function scenarioHasBottomText(d: Diagram): boolean {
 
 /** Extra height reserved under the diagram for captions and global notes. */
 export function bottomBand(d: Diagram): number {
-  return d.kind !== 'sequence' && scenarioHasBottomText(d) ? 44 : 0;
+  if (d.kind === 'sequence' || !scenarioHasBottomText(d)) return 0;
+  return d.kind === 'flow' && d.config.look === 'neon' ? 80 : 44;
 }
 
 // ── Flow ─────────────────────────────────────────────────
@@ -209,7 +214,8 @@ function renderFlowStructure(d: FlowDiagram, l: FlowLayout, id: string, frame?: 
   return out;
 }
 
-function notePosition(l: FlowLayout, target: string | undefined, w: number, h: number, band: number): { x: number; y: number } {
+/** Where a note box goes: beside its node, or centred at the bottom. */
+export function notePosition(l: FlowLayout, target: string | undefined, w: number, h: number, band: number): { x: number; y: number } {
   const node = target ? l.nodes.find((n) => n.id === target) : undefined;
   if (!node) return { x: (l.width - w) / 2, y: l.height + band - h - 8 };
   let x = node.x + node.width / 2 - 6;
@@ -382,11 +388,12 @@ export function emptyFrame(): Frame {
 export function renderDynamic(diagram: Diagram, l: Layout, frame: Frame): string {
   const band = bottomBand(diagram);
   let out = '';
-  if (l.kind === 'flow') out += renderFlowDynamic(l, frame, band);
+  const neon = l.kind === 'flow' && l.look === 'neon';
+  if (l.kind === 'flow') out += neon ? renderNeonDynamic(l, frame, band) : renderFlowDynamic(l, frame, band);
   else if (l.kind === 'sequence') out += renderSequenceDynamic(l, frame);
   else out += renderArrayDynamic(l, frame, band);
   if (frame.caption && l.kind !== 'sequence') {
-    out += `<text class="vc-caption" x="${n2(l.width / 2)}" y="${n2(l.height + band - 14)}">${esc(frame.caption)}</text>`;
+    out += `<text class="vc-caption" x="${n2(l.width / 2)}" y="${n2(l.height + band - (neon ? 30 : 14))}">${esc(frame.caption)}</text>`;
   }
   return out;
 }

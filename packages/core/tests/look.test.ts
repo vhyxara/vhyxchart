@@ -131,7 +131,7 @@ describe('look settings', () => {
   });
 
   it('ships the icons the proof needs', () => {
-    for (const name of ['git-branch', 'file-text', 'bot', 'code', 'terminal', 'download', 'package', 'circle-play', 'bug']) expect(ICONS.has(name)).toBe(true);
+    for (const name of ['git-branch', 'file-text', 'bot', 'code', 'terminal', 'square-terminal', 'download', 'package', 'circle-play', 'bug']) expect(ICONS.has(name)).toBe(true);
   });
 });
 
@@ -231,6 +231,14 @@ describe('neon layout', () => {
     }
   });
 
+  it('joins middle branches of a shared line squarely and rounds the outer ones', () => {
+    const { l } = neon(AGENT);
+    const corners = (id: string): number => edge(l, id).route.segments.filter((s) => Math.abs(s.p0.x - s.p1.x) > 1 && Math.abs(s.p0.y - s.p1.y) > 1).length;
+    expect(['w', 'x', 'y', 'z'].map((t) => corners(`tool->${t}`))).toEqual([1, 0, 0, 1]);
+    // Two branches only: both stay rounded.
+    expect([corners('a->hub'), corners('b->hub')]).toEqual([2, 2]);
+  });
+
   it('leaves room for a self loop beside a small box', () => {
     for (const direction of ['LR', 'TB']) {
       const { l } = neon('  s --> a\n  s --> b\n  a --> a\n  classDef t size:small\n  class a,b t', direction);
@@ -303,14 +311,27 @@ describe('neon drawing', () => {
     const l = layout(diagram);
     const tl = compileTimeline(diagram, 0);
     const travel = parseXml(renderSvg(diagram, l, { frame: frameAt(tl, 100) }));
-    expect(travel.querySelector('[data-vc-lit="a->hub"]')!.hasAttribute('data-active')).toBe(true);
-    expect(travel.querySelector('[data-vc-lit="hub->tool"]')!.hasAttribute('data-active')).toBe(false);
+    expect(Number(travel.querySelector('[data-vc-lit="a->hub"]')!.getAttribute('opacity'))).toBeGreaterThan(0.5);
+    expect(travel.querySelector('[data-vc-lit="hub->tool"]')!.getAttribute('opacity')).toBe('0');
     for (let t = 0; t <= tl.duration; t += 100) {
       for (const n of parseXml(renderSvg(diagram, l, { frame: frameAt(tl, t) })).querySelectorAll('[data-vc-node]')) expect(n.getAttribute('transform')).not.toContain('scale');
     }
   });
 
-  it('has no flowing dashes', () => {
+  it('colours built-in classes, so their meaning is not lost', () => {
+    const colour = (body: string): string => parseXml(render(`---\nlook: neon\n---\nflowchart LR\n${body}`).svg).querySelector('[data-vc-edge] path')!.getAttribute('style')!;
+    expect(colour(' a --> b:::success')).toContain('#34d399');
+    expect(colour(' a --> b:::danger')).toContain('#f87171');
+    expect(colour(' a --> b:::warning')).toContain('#ff9350');
+    expect(colour(' a --> b:::danger:::success')).toContain('#34d399');
+    expect(colour(' a --> b:::danger\n style b accent:purple')).toContain('#8b5cf6');
+  });
+
+  it('has no flowing dashes, CSS animation or transition', () => {
+    const svg = render(source).svg;
+    const own = svg.slice(svg.indexOf('.vc.vc-neon['), svg.indexOf('</style>'));
+    expect(own).toContain('{transition:none;animation:none}');
+    expect(own.replace('{transition:none;animation:none}', '')).not.toMatch(/transition|animation/);
     expect(render('---\nlook: neon\n---\nflowchart\n a --> b').svg).not.toContain('vc-ambient"');
   });
 
@@ -349,11 +370,10 @@ describe('neon player', () => {
     expect(host.querySelector('.vc-player')!.getAttribute('data-vc-theme')).toBe('dark');
     expect(host.querySelector('svg .vc-bg')).not.toBeNull();
     const lit = (id: string): Element => host.querySelector(`[data-vc-lit="${id}"]`)!;
-    player.seek(100);
-    expect(lit('a->hub').hasAttribute('data-active')).toBe(true);
+    player.seek(200);
+    expect(Number(lit('a->hub').getAttribute('opacity'))).toBe(1);
     player.seek(player.timeline.duration);
-    expect(lit('a->hub').hasAttribute('data-active')).toBe(false);
-    expect(lit('a->hub').hasAttribute('data-visited')).toBe(true);
+    expect(Number(lit('a->hub').getAttribute('opacity'))).toBe(0.5);
     for (let t = 0; t <= player.timeline.duration; t += 100) {
       player.seek(t);
       for (const n of host.querySelectorAll('[data-vc-node]')) expect(n.getAttribute('transform')).not.toContain('scale');

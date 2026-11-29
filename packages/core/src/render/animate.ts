@@ -3,6 +3,7 @@ import type { ArrayLayout, FlowLayout, Layout, SequenceLayout } from '../layout/
 import { layout as computeLayout } from '../layout/index.js';
 import { compileTimeline, type Timeline, type TimedAction } from '../timeline/index.js';
 import { emptyFrame, esc, renderDynamic, renderSvg, shapeMarkup, type RenderHooks } from './svg.js';
+import { neonParts } from './neon-animate.js';
 
 /** Options for {@link renderAnimatedSvg}. */
 export interface AnimatedSvgOptions {
@@ -40,7 +41,7 @@ function combine(diagram: Diagram, scenario: number | 'all'): Timeline {
     for (const s of tl.steps) steps.push({ ...s, start: s.start + offset, end: s.end + offset });
     offset += tl.duration;
   });
-  return { scenario: 'All scenarios', duration: offset, actions, steps, initialValues: parts[0]?.initialValues ?? [] };
+  return { scenario: 'All scenarios', duration: offset, actions, steps, initialValues: parts[0]?.initialValues ?? [], speed: parts[0]?.speed ?? 1 };
 }
 
 class Anim {
@@ -337,7 +338,9 @@ export function renderAnimatedSvg(diagram: Diagram, options: AnimatedSvgOptions 
   const hold = options.hold ?? 1600;
   const anim = new Anim(tl.duration + hold, options.loop ?? diagram.config.loop);
   const parts =
-    l.kind === 'flow'
+    l.kind === 'flow' && l.look === 'neon'
+      ? neonParts(diagram, l, tl, { total: anim.total, loop: anim.loop })
+      : l.kind === 'flow'
       ? flowParts(diagram, l, tl, anim)
       : l.kind === 'sequence'
         ? sequenceParts(l, tl, anim)
@@ -347,8 +350,7 @@ export function renderAnimatedSvg(diagram: Diagram, options: AnimatedSvgOptions 
     ...(options.id ? { id: options.id } : {}),
     ...(options.aspect !== undefined ? { aspect: options.aspect } : {}),
     ambient: false,
-    // The state and edge overlays are drawn for the standard look; neon exports show tokens only so far.
-    hooks: l.kind === 'flow' && l.look === 'neon' ? {} : parts.hooks,
+    hooks: parts.hooks,
     extra: parts.extra,
   });
 }

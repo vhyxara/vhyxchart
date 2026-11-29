@@ -4,7 +4,7 @@
  * accepted, so nothing else from the source can reach the SVG through them.
  */
 import { ICONS } from './icons.generated.js';
-import type { NodeLook, NodeSizeName } from './model.js';
+import type { FlowNode, NodeSizeName } from './model.js';
 
 /** The look keys, in the order they are applied. */
 export const LOOK_KEYS = ['icon', 'badge', 'size', 'accent'] as const;
@@ -46,9 +46,28 @@ export function lookHint(key: LookKey): string {
   return `Built-in icons: ${[...ICONS.keys()].join(', ')}.`;
 }
 
-/** Hex colour of an accent on the neon canvas. Boxes without one are blue. */
-export function neonColor(look: NodeLook | undefined): string {
-  const accent = look?.accent ?? 'blue';
+/** The accent a built-in class stands for on the neon canvas, so its meaning is not lost. */
+const CLASS_ACCENTS: ReadonlyMap<string, string> = new Map([
+  ['success', 'green'],
+  ['done', 'green'],
+  ['info', 'blue'],
+  ['primary', 'blue'],
+  ['warn', 'orange'],
+  ['warning', 'orange'],
+  ['danger', 'red'],
+  ['error', 'red'],
+  ['accent', 'purple'],
+  ['purple', 'purple'],
+  ['muted', 'gray'],
+]);
+
+/**
+ * Hex colour of a node on the neon canvas: its `accent`, else that of its last
+ * built-in class, else blue.
+ */
+export function neonColor(node: Pick<FlowNode, 'look' | 'classes'> | undefined): string {
+  const fromClass = node?.classes.map((c) => CLASS_ACCENTS.get(c)).filter((a) => a !== undefined).pop();
+  const accent = node?.look?.accent ?? fromClass ?? 'blue';
   return NEON_ACCENTS.get(accent) ?? accent;
 }
 

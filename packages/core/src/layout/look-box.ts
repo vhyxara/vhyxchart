@@ -35,9 +35,9 @@ interface Spec {
 
 /** `look: neon` sizes, in the units of a 1672 wide drawing. */
 export const NEON_SIZES: Readonly<Record<NodeSizeName, Spec>> = {
-  main: { minWidth: 456, minHeight: 432, icon: 180, font: 34, line: 44, maxLabel: 380, badge: 90 },
-  normal: { minWidth: 220, minHeight: 216, icon: 104, font: 30, line: 39, maxLabel: 260, badge: 54 },
-  small: { minWidth: 230, minHeight: 90, icon: 48, font: 24, line: 31, maxLabel: 300, badge: 32 },
+  main: { minWidth: 456, minHeight: 432, icon: 180, font: 40, line: 52, maxLabel: 420, badge: 90 },
+  normal: { minWidth: 220, minHeight: 216, icon: 104, font: 33, line: 43, maxLabel: 280, badge: 54 },
+  small: { minWidth: 230, minHeight: 90, icon: 48, font: 26, line: 34, maxLabel: 320, badge: 32 },
 };
 
 /** Sizes of the standard drawing, which uses 14px text. */
@@ -65,7 +65,7 @@ function neonBox(node: FlowNode, size: NodeSizeName, atLeast: number): LookBox {
 
   if (size === 'small') {
     const left = look?.icon ? 86 : 22;
-    const width = Math.max(spec.minWidth, atLeast, left + textW + 14 + (look?.badge ? spec.badge : 0));
+    const width = Math.max(spec.minWidth, atLeast, left + textW + 6 + (look?.badge ? spec.badge : 0));
     const height = Math.max(spec.minHeight, lines.length * spec.line + 34);
     return {
       ...base,
@@ -78,7 +78,7 @@ function neonBox(node: FlowNode, size: NodeSizeName, atLeast: number): LookBox {
   }
 
   if (size === 'main') {
-    const plateW = Math.max(287, textW + 62);
+    const plateW = Math.max(287, textW + 44);
     const plateH = lines.length * spec.line + 30;
     const width = Math.max(spec.minWidth, plateW + (look?.badge ? 168 : 60));
     const height = spec.minHeight + extra;

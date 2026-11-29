@@ -116,8 +116,9 @@ const lerp = (a: Point, b: Point, t: number): Point => ({ x: a.x + (b.x - a.x) *
 /**
  * Straight segments through `points` with rounded corners. `startReserve` and
  * `endReserve` keep that much of the first and last segment straight (for heads).
+ * Corners for which `square` returns true stay sharp.
  */
-export function roundedRoute(points: readonly Point[], radius: number, startReserve = 0, endReserve = 0): Route {
+export function roundedRoute(points: readonly Point[], radius: number, startReserve = 0, endReserve = 0, square?: (p: Point) => boolean): Route {
   // Drop repeated points and points in the middle of a straight run.
   const pts: Point[] = [];
   for (const p of points) {
@@ -137,6 +138,10 @@ export function roundedRoute(points: readonly Point[], radius: number, startRese
     const a = pts[i - 1] as Point;
     const p = pts[i] as Point;
     const b = pts[i + 1] as Point;
+    if (square?.(p)) {
+      line(p);
+      continue;
+    }
     const before = Math.hypot(p.x - a.x, p.y - a.y);
     const after = Math.hypot(b.x - p.x, b.y - p.y);
     const room = (length: number, isEnd: boolean, reserve: number): number => (isEnd ? Math.max(4, length - reserve) : length / 2);
