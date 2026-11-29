@@ -4,6 +4,8 @@ import { pointAt } from '../layout/geometry.js';
 import { measure } from '../layout/text.js';
 import type { Frame } from '../timeline/index.js';
 import { baseCss, BUILTIN_CLASSES } from './theme.js';
+import { classicLookCss, classicLookNode } from './look.js';
+import { neonCss, renderNeonStructure } from './neon.js';
 
 /** Options for {@link renderSvg}. */
 export interface RenderOptions {
@@ -13,8 +15,13 @@ export interface RenderOptions {
   theme?: 'auto' | 'light' | 'dark';
   /** Draw state at this frame (static snapshot). */
   frame?: Frame;
-  /** Paint a background rect. @default true */
+  /** Paint a background rect. `look: neon` always paints its own. @default true */
   background?: boolean;
+  /**
+   * Pad the picture evenly to this width-to-height ratio, background included:
+   * a number such as `16 / 9`, or text such as `"16:9"`. Nothing is stretched or cropped.
+   */
+  aspect?: number | string;
   /** Include the <style> block. Disable when the host page already has it. @default true */
   includeStyle?: boolean;
   /** Ambient edge flow animation (CSS). Defaults to diagram config when there is no scenario. */
@@ -111,7 +118,8 @@ export function shapeMarkup(node: Pick<LaidOutNode, 'shape' | 'width' | 'height'
   }
 }
 
-function styleDecl(style: Record<string, string>): string {
+/** The allowed CSS declarations of a `classDef` / `style` record. */
+export function styleDecl(style: Record<string, string>): string {
   const allowed = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'color', 'opacity', 'font-weight', 'font-style'];
   return Object.entries(style)
     .filter(([k, v]) => allowed.includes(k) && /^[#\w\s.,%()-]+$/.test(v))
@@ -188,9 +196,13 @@ function renderFlowStructure(d: FlowDiagram, l: FlowLayout, id: string, frame?: 
     const pulse = frame?.pulses[n.id] ?? 0;
     const scale = pulse > 0 ? ` scale(${n2(1 + pulse * 0.06)})` : '';
     out += `<g class="vc-node${classes}" data-vc-node="${esc(n.id)}"${state && state !== 'idle' ? ` data-state="${state}"` : ''} transform="translate(${n2(n.x)},${n2(n.y)})${scale}">`;
-    out += shapeMarkup(n);
-    out += hooks?.node?.(n.id) ?? '';
-    out += textBlock(n.lines, 0, 0, 19);
+    if (n.node.look) {
+      out += classicLookNode(n, hooks?.node?.(n.id) ?? '');
+    } else {
+      out += shapeMarkup(n);
+      out += hooks?.node?.(n.id) ?? '';
+      out += textBlock(n.lines, 0, 0, 19);
+    }
     out += '</g>';
   }
   out += '</g>';
@@ -384,6 +396,21 @@ export function viewHeight(diagram: Diagram, l: Layout): number {
   return l.height + bottomBand(diagram);
 }
 
+/** Whether a diagram uses `look: neon` or any node look setting. */
+function usesLook(d: Diagram): boolean {
+  return d.kind === 'flow' && (d.config.look === 'neon' || d.nodes.some((n) => n.look !== undefined));
+}
+
+function aspectRatio(aspect: number | string | undefined): number | null {
+  let ratio: number | undefined;
+  if (typeof aspect === 'number') ratio = aspect;
+  else if (typeof aspect === 'string') {
+    const m = /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/.exec(aspect);
+    if (m) ratio = Number(m[1]) / Number(m[2]);
+  }
+  return ratio !== undefined && Number.isFinite(ratio) && ratio > 0 ? ratio : null;
+}
+
 /**
  * Renders a complete, standalone SVG string. Works in Node and browsers.
  * With `frame`, draws that exact instant; without, draws the structure
@@ -393,21 +420,37 @@ export function viewHeight(diagram: Diagram, l: Layout): number {
  * const svg = renderSvg(diagram, layout(diagram), { theme: 'dark' });
  */
 export function renderSvg(diagram: Diagram, l: Layout, options: RenderOptions = {}): string {
-  const id = options.id ?? hashId(JSON.stringify(l).slice(0, 4000) + diagram.kind);
-  const theme = options.theme ?? diagram.config.theme;
+  const look = usesLook(diagram);
+  const neon = diagram.kind === 'flow' && l.kind === 'flow' && l.look === 'neon';
+  // Diagrams with look settings differ in ways a short prefix misses, so hash all of them.
+  const id = options.id ?? hashId(look ? JSON.stringify([diagram, l]) : JSON.stringify(l).slice(0, 4000) + diagram.kind);
+  const theme = neon ? 'dark' : (options.theme ?? diagram.config.theme);
   const height = viewHeight(diagram, l);
-  const ambient = options.ambient ?? (diagram.kind === 'flow' && diagram.scenarios.length === 0 && diagram.config.ambient);
+  const ambient = !neon && (options.ambient ?? (diagram.kind === 'flow' && diagram.scenarios.length === 0 && diagram.config.ambient));
   const title = diagram.config.title;
-  const cls = `vc vc-${diagram.kind}${ambient ? ' vc-ambient' : ''}`;
-  let out = `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" data-vc-id="${id}" data-vc-theme="${theme}" viewBox="0 0 ${l.width} ${n2(height)}" width="${l.width}" height="${n2(height)}" role="img" aria-label="${esc(title ?? `${diagram.kind} diagram`)}">`;
+  const cls = `vc vc-${diagram.kind}${neon ? ' vc-neon' : ''}${ambient ? ' vc-ambient' : ''}`;
+  const ratio = aspectRatio(options.aspect);
+  const fullW = ratio === null ? l.width : Math.max(l.width, height * ratio);
+  const fullH = ratio === null ? height : Math.max(height, l.width / ratio);
+  const x0 = n2((l.width - fullW) / 2);
+  const y0 = n2((height - fullH) / 2);
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" data-vc-id="${id}" data-vc-theme="${theme}" viewBox="${x0} ${y0} ${n2(fullW)} ${n2(fullH)}" width="${n2(fullW)}" height="${n2(fullH)}" role="img" aria-label="${esc(title ?? `${diagram.kind} diagram`)}">`;
   if (title) out += `<title>${esc(title)}</title>`;
   if (options.includeStyle !== false) {
-    out += `<style>${baseCss()}${diagram.kind === 'flow' ? flowScopedCss(diagram, id) : ''}</style>`;
+    let css = baseCss();
+    if (diagram.kind === 'flow') {
+      // Accent rules come first, so explicit `classDef` / `style` colours still win.
+      if (look && !neon) css += classicLookCss(diagram, id);
+      css += flowScopedCss(diagram, id);
+      if (neon) css += neonCss(id);
+    }
+    out += `<style>${css}</style>`;
   }
-  out += markers(id);
-  if (options.background !== false) out += `<rect class="vc-bg" x="0" y="0" width="${l.width}" height="${n2(height)}" rx="0"/>`;
-  if (title) out += `<text class="vc-title" x="${n2(l.width / 2)}" y="24">${esc(title)}</text>`;
-  if (l.kind === 'flow' && diagram.kind === 'flow') out += renderFlowStructure(diagram, l, id, options.frame, options.hooks);
+  if (!neon) out += markers(id);
+  if (neon || options.background !== false) out += `<rect class="vc-bg" x="${x0}" y="${y0}" width="${n2(fullW)}" height="${n2(fullH)}" rx="0"/>`;
+  if (title) out += `<text class="vc-title" x="${n2(l.width / 2)}" y="${neon ? 52 : 24}">${esc(title)}</text>`;
+  if (neon && l.kind === 'flow' && diagram.kind === 'flow') out += renderNeonStructure(diagram, l, id, height, options.frame, options.hooks);
+  else if (l.kind === 'flow' && diagram.kind === 'flow') out += renderFlowStructure(diagram, l, id, options.frame, options.hooks);
   else if (l.kind === 'sequence' && diagram.kind === 'sequence') out += renderSequenceStructure(l, id, diagram.autonumber, options.frame, options.hooks);
   else if (l.kind === 'array') out += renderArrayStructure(l, options.frame, options.hooks);
   const dynamic = options.frame

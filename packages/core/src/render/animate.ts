@@ -15,6 +15,8 @@ export interface AnimatedSvgOptions {
   hold?: number;
   /** Id prefix for defs. */
   id?: string;
+  /** Pad the picture evenly to this ratio; see `RenderOptions.aspect`. */
+  aspect?: number | string;
 }
 
 const f4 = (x: number): string => String(Math.round(x * 10000) / 10000);
@@ -326,7 +328,11 @@ export function renderAnimatedSvg(diagram: Diagram, options: AnimatedSvgOptions 
   const l = computeLayout(diagram);
   const tl = combine(diagram, options.scenario ?? 'all');
   if (tl.duration <= 0) {
-    return renderSvg(diagram, l, { ...(options.theme ? { theme: options.theme } : {}), ...(options.id ? { id: options.id } : {}) });
+    return renderSvg(diagram, l, {
+      ...(options.theme ? { theme: options.theme } : {}),
+      ...(options.id ? { id: options.id } : {}),
+      ...(options.aspect !== undefined ? { aspect: options.aspect } : {}),
+    });
   }
   const hold = options.hold ?? 1600;
   const anim = new Anim(tl.duration + hold, options.loop ?? diagram.config.loop);
@@ -339,8 +345,10 @@ export function renderAnimatedSvg(diagram: Diagram, options: AnimatedSvgOptions 
   return renderSvg(diagram, l, {
     ...(options.theme ? { theme: options.theme } : {}),
     ...(options.id ? { id: options.id } : {}),
+    ...(options.aspect !== undefined ? { aspect: options.aspect } : {}),
     ambient: false,
-    hooks: parts.hooks,
+    // The state and edge overlays are drawn for the standard look; neon exports show tokens only so far.
+    hooks: l.kind === 'flow' && l.look === 'neon' ? {} : parts.hooks,
     extra: parts.extra,
   });
 }

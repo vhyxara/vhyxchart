@@ -25,7 +25,7 @@ export function render(source: string, options: RenderOptions & { animated?: boo
   const { diagram, diagnostics } = parse(source);
   const l = layout(diagram);
   const svg = options.animated
-    ? renderAnimatedSvg(diagram, { ...(options.theme ? { theme: options.theme } : {}), ...(options.id ? { id: options.id } : {}) })
+    ? renderAnimatedSvg(diagram, { ...(options.theme ? { theme: options.theme } : {}), ...(options.id ? { id: options.id } : {}), ...(options.aspect !== undefined ? { aspect: options.aspect } : {}) })
     : renderSvg(diagram, l, options);
   return { svg, diagram, layout: l, diagnostics };
 }

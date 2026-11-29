@@ -248,6 +248,7 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
   let dynamic: Element | null = null;
   const nodeEls = new Map<string, Element>();
   const edgeEls = new Map<string, Element>();
+  const litEls = new Map<string, Element>();
   const msgEls = new Map<number, Element>();
   const revealEls = new Map<string, Element>();
   const cellEls = new Map<number, Element>();
@@ -395,7 +396,8 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
     if (scenario >= Math.max(1, diagram.scenarios.length)) scenario = 0;
     timeline = compileTimeline(diagram, scenario);
     const hasTimeline = timeline.duration > 0;
-    const theme = options.theme ?? diagram.config.theme;
+    // `look: neon` is always dark, and so are the controls around it.
+    const theme = diagram.config.look === 'neon' ? 'dark' : (options.theme ?? diagram.config.theme);
     root.dataset['vcTheme'] = theme;
 
     // Header: shown when enabled and it has something to show. When it carries the title, the stage is drawn
@@ -417,16 +419,20 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
     const initial = hasTimeline ? frameAt(timeline, 0) : undefined;
     stage.innerHTML = renderSvg(drawn, lay, { id: `${uid}${hashId(src)}`, theme, background: false, ...(initial ? { frame: initial } : {}) });
     svg = stage.querySelector('svg');
-    svg?.style.setProperty('--vc-natural-width', `${lay.width}px`);
+    // Neon drawings use units about twice as fine, so their natural size on screen is half.
+    const scale = lay.kind === 'flow' && lay.look === 'neon' ? 0.5 : 1;
+    svg?.style.setProperty('--vc-natural-width', `${lay.width * scale}px`);
     if (titleInHeader && title) svg?.setAttribute('aria-label', title);
     dynamic = svg?.querySelector('.vc-dynamic') ?? null;
     nodeEls.clear();
     edgeEls.clear();
+    litEls.clear();
     msgEls.clear();
     revealEls.clear();
     cellEls.clear();
     svg?.querySelectorAll('[data-vc-node]').forEach((n) => nodeEls.set(n.getAttribute('data-vc-node') ?? '', n));
     svg?.querySelectorAll('[data-vc-edge]').forEach((n) => edgeEls.set(n.getAttribute('data-vc-edge') ?? '', n));
+    svg?.querySelectorAll('[data-vc-lit]').forEach((n) => litEls.set(n.getAttribute('data-vc-lit') ?? '', n));
     svg?.querySelectorAll('[data-vc-msg]').forEach((n) => msgEls.set(Number(n.getAttribute('data-vc-msg')), n));
     svg?.querySelectorAll('[data-vc-reveal]').forEach((n) => revealEls.set(n.getAttribute('data-vc-reveal') ?? '', n));
     svg?.querySelectorAll('[data-vc-cell]').forEach((n) => cellEls.set(Number(n.getAttribute('data-vc-cell')), n));
@@ -511,12 +517,14 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
         if (!el) continue;
         const st = frame.nodeStates[n.id];
         setAttr(el, 'data-state', st && st !== 'idle' ? st : null);
-        const p = frame.pulses[n.id] ?? 0;
+        const p = lay.look === 'neon' ? 0 : (frame.pulses[n.id] ?? 0);
         setAttr(el, 'transform', `translate(${n.x},${n.y})${p > 0 ? ` scale(${(1 + p * 0.06).toFixed(3)})` : ''}`);
       }
-      for (const [id, el] of edgeEls) {
-        setAttr(el, 'data-active', frame.activeEdges[id] ? '' : null);
-        setAttr(el, 'data-visited', frame.visitedEdges[id] ? '' : null);
+      for (const els of [edgeEls, litEls]) {
+        for (const [id, el] of els) {
+          setAttr(el, 'data-active', frame.activeEdges[id] ? '' : null);
+          setAttr(el, 'data-visited', frame.visitedEdges[id] ? '' : null);
+        }
       }
     } else if (lay.kind === 'sequence') {
       for (const [i, el] of msgEls) {
