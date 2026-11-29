@@ -54,7 +54,7 @@ function validateFlowScenarios(d: FlowDiagram, diags: Diagnostics): void {
  */
 export function parse(source: string): ParseResult {
   const diags = new Diagnostics();
-  const { config, lines } = preprocess(source, diags);
+  const { config, lines, lookLine } = preprocess(source, diags);
   const first = lines[0]?.text ?? '';
   let diagram: Diagram;
   if (lines.length === 0) {
@@ -67,6 +67,11 @@ export function parse(source: string): ParseResult {
   } else {
     diagram = parseFlow(lines, config, diags);
     validateFlowScenarios(diagram, diags);
+  }
+  // `look` draws flowcharts only; state diagrams share the flow model but are their own type.
+  if (config.look !== undefined && (diagram.kind !== 'flow' || /^state/i.test(first))) {
+    delete diagram.config.look;
+    diags.warn(ChartErrorCode.BAD_LOOK, lookLine ?? 1, '"look" applies to flowcharts only', 'The diagram is drawn without it.');
   }
   return { diagram, diagnostics: diags.list };
 }

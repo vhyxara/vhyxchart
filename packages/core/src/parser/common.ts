@@ -65,6 +65,8 @@ function splitStatements(text: string): string[] {
 export interface Preprocessed {
   config: DiagramConfig;
   lines: SourceLine[];
+  /** 1-based line of the `look` setting, for diagnostics. */
+  lookLine?: number;
 }
 
 const BOOL: Record<string, boolean> = { true: true, yes: true, on: true, false: false, no: false, off: false };
@@ -79,6 +81,13 @@ export function applyConfig(config: DiagramConfig, key: string, value: string, l
     case 'theme':
       if (v === 'light' || v === 'dark' || v === 'auto') config.theme = v;
       else diags.warn(ChartErrorCode.BAD_FRONTMATTER, line, `Unknown theme "${v}"`, 'Use light, dark or auto.');
+      return;
+    case 'look':
+      if (v === 'neon') config.look = v;
+      else {
+        delete config.look;
+        diags.warn(ChartErrorCode.BAD_LOOK, line, `Unknown look "${v}"`, 'Use look: neon, or remove the line.');
+      }
       return;
     case 'speed': {
       const n = Number(v);
@@ -117,6 +126,7 @@ export function preprocess(source: string, diags: Diagnostics): Preprocessed {
   const config: DiagramConfig = { ...DEFAULT_CONFIG };
   const raw = source.replace(/\r\n?/g, '\n').split('\n');
   let start = 0;
+  let lookLine: number | undefined;
   while (start < raw.length && (raw[start] ?? '').trim() === '') start++;
   if ((raw[start] ?? '').trim() === '---') {
     let end = start + 1;
@@ -133,6 +143,7 @@ export function preprocess(source: string, diags: Diagnostics): Preprocessed {
           continue;
         }
         applyConfig(config, text.slice(0, colon), text.slice(colon + 1), i + 1, diags);
+        if (text.slice(0, colon).trim().toLowerCase() === 'look') lookLine = i + 1;
       }
       start = end + 1;
     }
@@ -149,7 +160,7 @@ export function preprocess(source: string, diags: Diagnostics): Preprocessed {
     const indent = original.length - trimmedStart.length;
     for (const statement of splitStatements(text)) lines.push({ line: i + 1, text: statement, indent });
   }
-  return { config, lines };
+  return { config, lines, ...(lookLine !== undefined ? { lookLine } : {}) };
 }
 
 /**

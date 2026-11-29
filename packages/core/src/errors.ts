@@ -7,6 +7,7 @@ export enum ChartErrorCode {
   NO_EDGE = 'VC_NO_EDGE',
   BAD_INDEX = 'VC_BAD_INDEX',
   BAD_VALUE = 'VC_BAD_VALUE',
+  BAD_LOOK = 'VC_BAD_LOOK',
   BAD_FRONTMATTER = 'VC_BAD_FRONTMATTER',
   EMPTY = 'VC_EMPTY',
 }

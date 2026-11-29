@@ -9,11 +9,13 @@ import type {
   FlowEdge,
   FlowGroup,
   FlowNode,
+  NodeLook,
   NodeShape,
   Scenario,
 } from '../model.js';
 import { Diagnostics, normaliseLabel, splitIds, unquote, type SourceLine } from './common.js';
 import { parseStepBlock } from './steps.js';
+import { isLookKey, lookHint, lookValue, LOOK_KEYS, type LookKey } from '../look.js';
 
 interface NodeRef {
   id: string;
@@ -239,6 +241,48 @@ function parseStyleList(text: string): Record<string, string> {
   return out;
 }
 
+/** Accepted look settings of one `classDef` or `style` target, with the line that set each. */
+type LookDecls = Map<LookKey, { value: string; line: number }>;
+
+/** Records the accepted look settings of a declaration and warns about the others. */
+function readLook(into: Map<string, LookDecls>, name: string, style: Record<string, string>, line: number, warned: Set<string>, diags: Diagnostics): void {
+  for (const [key, raw] of Object.entries(style)) {
+    if (!isLookKey(key)) continue;
+    const value = lookValue(key, raw);
+    if (value !== null) {
+      const decls: LookDecls = into.get(name) ?? new Map();
+      decls.set(key, { value, line });
+      into.set(name, decls);
+    } else if (!warned.has(`${line} ${key}`)) {
+      warned.add(`${line} ${key}`);
+      diags.warn(ChartErrorCode.BAD_LOOK, line, `Unknown ${key} "${raw}"`, lookHint(key));
+    }
+  }
+}
+
+/** Shapes that can carry an icon or a badge. */
+const ICON_SHAPES: ReadonlySet<NodeShape> = new Set(['rect', 'round']);
+
+/** Applies classes in order, then the node's own `style`. */
+function resolveLooks(nodes: Iterable<FlowNode>, classLooks: Map<string, LookDecls>, nodeLooks: Map<string, LookDecls>, diags: Diagnostics): void {
+  for (const node of nodes) {
+    const sources = [...node.classes.map((c) => classLooks.get(c)), nodeLooks.get(node.id)];
+    const found: LookDecls = new Map();
+    for (const decls of sources) for (const [key, d] of decls ?? []) found.set(key, d);
+    const look: Record<string, string> = {};
+    for (const key of LOOK_KEYS) {
+      const d = found.get(key);
+      if (!d) continue;
+      if ((key === 'icon' || key === 'badge') && !ICON_SHAPES.has(node.shape)) {
+        diags.warn(ChartErrorCode.BAD_LOOK, d.line, `${key} is not drawn on "${node.id}": only rectangle and rounded boxes can have one`);
+        continue;
+      }
+      look[key] = d.value;
+    }
+    if (Object.keys(look).length > 0) node.look = look as NodeLook;
+  }
+}
+
 const HEADER = /^(flowchart|graph|flow|architecture|arch|state|statediagram(?:-v2)?)\b\s*(TB|TD|BT|LR|RL)?\s*(.*)$/i;
 
 /** Returns true for lines that start a flow diagram. */
@@ -255,6 +299,9 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
   const edges: FlowEdge[] = [];
   const groups: FlowGroup[] = [];
   const classDefs: ClassDefs = {};
+  const classLooks = new Map<string, LookDecls>();
+  const nodeLooks = new Map<string, LookDecls>();
+  const lookWarned = new Set<string>();
   const scenarios: Scenario[] = [];
   const groupStack: string[] = [];
   let direction: Direction = 'TB';
@@ -359,7 +406,11 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
     }
     const classDef = /^classDef\s+([\w,-]+)\s+(.+)$/i.exec(text);
     if (classDef) {
-      for (const name of splitIds(classDef[1] ?? '')) classDefs[name] = { ...classDefs[name], ...parseStyleList(classDef[2] ?? '') };
+      const style = parseStyleList(classDef[2] ?? '');
+      for (const name of splitIds(classDef[1] ?? '')) {
+        classDefs[name] = { ...classDefs[name], ...style };
+        readLook(classLooks, name, style, line, lookWarned, diags);
+      }
       i++;
       continue;
     }
@@ -378,8 +429,11 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
     const style = /^style\s+([\w-]+)\s+(.+)$/i.exec(text);
     if (style) {
       const node = nodes.get(style[1] ?? '');
-      if (node) Object.assign(node.style, parseStyleList(style[2] ?? ''));
-      else diags.warn(ChartErrorCode.UNKNOWN_NODE, line, `style: unknown node "${style[1]}"`);
+      if (node) {
+        const decl = parseStyleList(style[2] ?? '');
+        Object.assign(node.style, decl);
+        readLook(nodeLooks, node.id, decl, line, lookWarned, diags);
+      } else diags.warn(ChartErrorCode.UNKNOWN_NODE, line, `style: unknown node "${style[1]}"`);
       i++;
       continue;
     }
@@ -458,6 +512,8 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
     const g = groups.find((x) => x.id === groupStack[groupStack.length - 1]);
     diags.error(ChartErrorCode.UNCLOSED_BLOCK, g?.line ?? 1, `subgraph "${g?.label ?? ''}" is missing "end"`, 'Close every subgraph with a line containing only: end');
   }
+
+  resolveLooks(nodes.values(), classLooks, nodeLooks, diags);
 
   return { kind: 'flow', direction, nodes: [...nodes.values()], edges, groups, classDefs, scenarios, config };
 }

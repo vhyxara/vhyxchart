@@ -42,6 +42,20 @@ export type EdgeStroke = 'solid' | 'dotted' | 'thick' | 'invisible';
 /** Edge end decoration. */
 export type EdgeHead = 'arrow' | 'none' | 'circle' | 'cross';
 
+/** Box size chosen with the `size` look setting. */
+export type NodeSizeName = 'main' | 'normal' | 'small';
+
+/** Accepted look settings of a node. Absent settings are not stored. */
+export interface NodeLook {
+  /** Built-in icon name. */
+  icon?: string;
+  /** Built-in icon name drawn in a small tile on the bottom right corner. */
+  badge?: string;
+  size?: NodeSizeName;
+  /** A named accent or a six-digit hex colour. */
+  accent?: string;
+}
+
 /** A flow node. */
 export interface FlowNode {
   id: string;
@@ -52,6 +66,8 @@ export interface FlowNode {
   style: Record<string, string>;
   /** Group (subgraph) id, if any. */
   group?: string;
+  /** Resolved look settings; only present when at least one applies. */
+  look?: NodeLook;
   /** 1-based source line where the node was first declared. */
   line: number;
 }
@@ -169,6 +185,8 @@ export interface DiagramConfig {
   travelMs: number;
   /** Visual density. */
   spacing: 'compact' | 'normal' | 'relaxed';
+  /** Automatic drawing style for flowcharts. Absent: the standard drawing. */
+  look?: 'neon';
 }
 
 interface DiagramBase {
