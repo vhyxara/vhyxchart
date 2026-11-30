@@ -6,6 +6,7 @@
 import type { Diagram } from '../model.js';
 import type { FlowLayout } from '../layout/types.js';
 import { easeInOut, frameAt, GLOW, type Frame, type Timeline } from '../timeline/index.js';
+import { neonSpace } from '../layout/neon.js';
 import { neonEdgeColor, neonEdgeLevel, neonNodeLevel, neonToken, type GlowChannel } from './neon.js';
 import { emptyFrame, renderDynamic, type RenderHooks } from './svg.js';
 
@@ -104,7 +105,7 @@ export function neonParts(diagram: Diagram, l: FlowLayout, tl: Timeline, clock: 
     if (a.start > 0) shown.push([a.start + AFTER, '1']);
     shown.push([a.end, '0']);
     const visible = `<animate attributeName="opacity" calcMode="discrete" keyTimes="${shown.map(([t]) => k8(Math.min(1, t / clock.total))).join(';')}" values="${shown.map(([, v]) => v).join(';')}" ${timing(clock)}/>`;
-    extra += neonToken(neonEdgeColor(l, act.edgeId), act.label, ' opacity="0"', motion + visible);
+    extra += neonToken(neonEdgeColor(l, act.edgeId), act.label, ' opacity="0"', neonSpace(l.horizontal).text, motion + visible);
   }
 
   // Notes and captions: one element per text, shown while the frame shows it.

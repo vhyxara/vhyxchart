@@ -72,6 +72,18 @@ export function neonColor(node: Pick<FlowNode, 'look' | 'classes'> | undefined):
 }
 
 /**
+ * The `accent` (as a hex colour) and `icon` a group gets from its classes. Only
+ * the values a box would accept are used.
+ */
+export function groupLook(classes: readonly string[], defs: Readonly<Record<string, Record<string, string>>>): { color?: string; icon?: string } {
+  const last = (key: LookKey): string | undefined =>
+    classes.map((c) => (Object.prototype.hasOwnProperty.call(defs, c) ? lookValue(key, defs[c]?.[key] ?? '') : null)).filter((v) => v !== null).pop();
+  const accent = last('accent');
+  const icon = last('icon');
+  return { ...(accent ? { color: NEON_ACCENTS.get(accent) ?? accent } : {}), ...(icon ? { icon } : {}) };
+}
+
+/**
  * Markup of a built-in icon in a square of side `size` whose top-left corner is (x, y).
  * Returns '' for unknown names.
  */

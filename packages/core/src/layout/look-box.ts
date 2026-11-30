@@ -54,7 +54,7 @@ function textSize(node: FlowNode, spec: Spec): { lines: string[]; width: number 
   return { lines: box.lines, width: Math.ceil(box.width + wide * spec.font * 0.14) };
 }
 
-function neonBox(node: FlowNode, size: NodeSizeName, atLeast: number): LookBox {
+function neonBox(node: FlowNode, size: NodeSizeName, atLeast: number, flat: boolean): LookBox {
   const spec = NEON_SIZES[size];
   const look = node.look;
   const { lines, width: textW } = textSize(node, spec);
@@ -77,6 +77,23 @@ function neonBox(node: FlowNode, size: NodeSizeName, atLeast: number): LookBox {
     };
   }
 
+  // Where the diagram runs down, a large box is flat: the icon beside the name.
+  if (flat) {
+    const main = size === 'main';
+    const icon = main ? 92 : 60;
+    const left = look?.icon ? icon + 52 : 28;
+    const width = Math.max(main ? spec.minWidth : 300, atLeast, left + textW + 28 + (look?.badge ? spec.badge : 0));
+    const height = Math.max(main ? 120 : 108, lines.length * spec.line + 36);
+    return {
+      ...base,
+      width,
+      height,
+      text: look?.icon ? { x: -width / 2 + left, y: 0, anchor: 'start' } : { x: 0, y: 0, anchor: 'middle' },
+      ...(look?.icon ? { icon: { x: -width / 2 + 26, y: -icon / 2, size: icon } } : {}),
+      ...badge(width, height, 6, 6),
+    };
+  }
+
   if (size === 'main') {
     const plateW = Math.max(287, textW + 44);
     const plateH = lines.length * spec.line + 30;
@@ -88,7 +105,7 @@ function neonBox(node: FlowNode, size: NodeSizeName, atLeast: number): LookBox {
       width,
       height,
       text: { x: 0, y: textY, anchor: 'middle' },
-      ...(look?.icon ? { icon: { x: -spec.icon / 2, y: -22 - extra / 2 - spec.icon / 2, size: spec.icon } } : {}),
+      ...(look?.icon ? { icon: { x: -spec.icon / 2, y: -34 - extra / 2 - spec.icon / 2, size: spec.icon } } : {}),
       ...(lines.length > 0 ? { plate: { x: -plateW / 2, y: textY - plateH / 2, width: plateW, height: plateH } } : {}),
       ...badge(width, height, 36, 54),
     };
@@ -148,7 +165,7 @@ export function isBoxShape(shape: FlowNode['shape']): boolean {
  * outline; see `nodeSize` and the neon layout. `atLeast` widens a small neon
  * box to match the others of its rank.
  */
-export function lookBox(node: FlowNode, neon: boolean, atLeast = 0): LookBox {
+export function lookBox(node: FlowNode, neon: boolean, atLeast = 0, flat = false): LookBox {
   const size = node.look?.size ?? 'normal';
-  return neon ? neonBox(node, size, atLeast) : classicBox(node, size);
+  return neon ? neonBox(node, size, atLeast, flat) : classicBox(node, size);
 }

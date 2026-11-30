@@ -242,8 +242,8 @@ function holdLevel(count: number, rules: Rule[], pairs: ReadonlyArray<readonly [
  * little differently, leaving tiny steps. Neighbouring points that differ by
  * less than `step` are put in one place, where every rule allows one.
  */
-function straightenLongLines(at: number[], rules: Rule[], lines: number[][], step: number): void {
-  const touching: Rule[][] = at.map(() => []);
+export function straightenLongLines(at: number[], rules: ReadonlyArray<{ from: number; to: number; least: number }>, lines: number[][], step: number): void {
+  const touching: Array<Array<(typeof rules)[number]>> = at.map(() => []);
   for (const rule of rules) {
     touching[rule.from]!.push(rule);
     touching[rule.to]!.push(rule);
@@ -401,7 +401,8 @@ export function placeGroups(input: Placement): Map<string, { low: number; high: 
     ...frames.groups.filter((inner) => frames.path(inner.id).includes(g.id)).flatMap((inner) => [low.get(inner.id)!, high.get(inner.id)!]),
   ]);
   const count = all.length + frames.groups.length * 2;
-  const one = holdLevel(count, must, input.keep.map(([a, b]) => [index.get(a)!, index.get(b)!] as const));
+  // Straight lines first, then the main row, each exactly level where the frames allow it.
+  const one = holdLevel(count, must, [...input.keep, ...input.level].map(([a, b]) => [index.get(a)!, index.get(b)!] as const));
   const settled = settle(
     count,
     must.map((r) => ({ ...r, from: one[r.from]!, to: one[r.to]! })),

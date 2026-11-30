@@ -230,6 +230,13 @@ describe('groups in the neon look', () => {
     expect(broken(d, l)).toEqual([]);
   });
 
+  // The boxes outside every group, and the box where the row enters one, had drifted apart by a few units.
+  it.each(['LR', 'RL'])('keep the main row exactly level where the frames leave room, %s', (direction) => {
+    const { l } = neon(LEVEL, direction);
+    const rows = ['user', 'cache', 'site', 'gate', 'bus'].map((id) => l.nodes.find((n) => n.id === id)!.y);
+    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(0.5);
+  });
+
   it('give a title a clear spot when lines enter a frame from above', () => {
     const body = '  a --> c\n  b --> d\n  x --> e\n  subgraph g [A rather long group title that goes on]\n    c\n    d\n    e\n  end\n  scenario s\n    a -> c';
     for (const direction of ['TD', 'BT', 'LR', 'RL']) {

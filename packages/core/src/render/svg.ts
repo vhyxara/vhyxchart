@@ -449,7 +449,7 @@ export function renderSvg(diagram: Diagram, l: Layout, options: RenderOptions = 
       // Accent rules come first, so explicit `classDef` / `style` colours still win.
       if (look && !neon) css += classicLookCss(diagram, id);
       css += flowScopedCss(diagram, id);
-      if (neon) css += neonCss(id);
+      if (neon) css += neonCss(id, (l as FlowLayout).horizontal);
     }
     out += `<style>${css}</style>`;
   }

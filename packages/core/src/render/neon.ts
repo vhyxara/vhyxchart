@@ -11,10 +11,10 @@ import type { EdgeHead, FlowDiagram, NodeState, Step } from '../model.js';
 import type { FlowLayout, LaidOutEdge, LaidOutNode } from '../layout/types.js';
 import { pointAt, reverseRoute, routeToPath, trimEnd, type Route } from '../layout/geometry.js';
 import { isBoxShape, lookBox, NEON_SIZES } from '../layout/look-box.js';
-import { NEON } from '../layout/neon.js';
+import { NEON, neonSpace, TITLE_ICON_GAP } from '../layout/neon.js';
 import { TITLE_DROP } from '../layout/neon-frames.js';
 import { measure } from '../layout/text.js';
-import { iconMarkup, neonColor, NEON_ACCENTS } from '../look.js';
+import { groupLook, iconMarkup, neonColor, NEON_ACCENTS } from '../look.js';
 import type { Frame } from '../timeline/index.js';
 import { esc, notePosition, shapeMarkup, styleDecl, textBlock, type RenderHooks } from './svg.js';
 
@@ -22,20 +22,20 @@ const n2 = (x: number): string => String(Math.round(x * 100) / 100);
 const n3 = (x: number): string => String(Math.round(x * 1000) / 1000);
 const PURPLE = '#8b5cf6';
 const RADIUS = { main: 44, normal: 26, small: 14 } as const;
-const NOTE_FONT = 24;
-const TOKEN_FONT = 22;
 
-export function neonCss(id: string): string {
+export function neonCss(id: string, horizontal: boolean): string {
+  const text = neonSpace(horizontal).text;
   const s = `[data-vc-id="${id}"]`;
   return (
     // Outranks the theme variables, so the canvas is the same in every host.
-    `.vc.vc-neon${s}{--vc-bg:#020204;--vc-fg:#f8fafc;--vc-muted:#a8b3c7;--vc-node-text:#f8fafc;--vc-node-stroke:#3b4252}` +
+    `.vc.vc-neon${s}{--vc-bg:#020204;--vc-fg:#f8fafc;--vc-muted:#a8b3c7;--vc-node-text:#f8fafc;--vc-node-stroke:#3b4252;--vc-group-fill:#94a3b814;--vc-group-stroke:#64748b;--vc-group-text:#cbd5e1}` +
+    `${s} .vc-group>rect{stroke-width:2.4}` +
     `.vc.vc-neon${s} *{transition:none;animation:none}` +
     `${s} .vc-title{font-size:34px}` +
     `${s} .vc-caption{font-size:30px}` +
-    `${s} .vc-note text{font-size:${NOTE_FONT}px}` +
-    `${s} .vc-group>text{font-size:${NEON.groupFont}px}` +
-    `${s} .vc-nx-label text{font-size:${NEON.labelFont}px;fill:#cbd5e1}`
+    `${s} .vc-note text{font-size:${text}px}` +
+    `${s} .vc-group>text{font-size:${text}px}` +
+    `${s} .vc-nx-label text{font-size:${text}px;fill:#cbd5e1}`
   );
 }
 
@@ -83,11 +83,11 @@ function channelsOf(d: FlowDiagram, frame?: Frame): Map<string, Set<NodeState>> 
 }
 
 /** A travelling token: a white dot in a halo of the line's colour. */
-export function neonToken(color: string, label: string | undefined, transform: string, extra = ''): string {
+export function neonToken(color: string, label: string | undefined, transform: string, font: number, extra = ''): string {
   let out = `<g class="vc-token"${transform}><circle r="22" style="fill:${color};opacity:.42"/><circle r="11" style="fill:#ffffff"/>`;
   if (label) {
-    const w = measure(label, TOKEN_FONT, 600).width + 28;
-    out += `<g class="vc-token-label"><rect x="${n2(-w / 2)}" y="-62" width="${n2(w)}" height="34" rx="17" style="fill:${color}"/><text x="0" y="-45" style="font-size:${TOKEN_FONT}px;font-weight:600;fill:#04070d">${esc(label)}</text></g>`;
+    const w = measure(label, font, 600).width + 28;
+    out += `<g class="vc-token-label"><rect x="${n2(-w / 2)}" y="-66" width="${n2(w)}" height="40" rx="20" style="fill:${color}"/><text x="0" y="-46" style="font-size:${font}px;font-weight:600;fill:#04070d">${esc(label)}</text></g>`;
   }
   return `${out}${extra}</g>`;
 }
@@ -101,14 +101,15 @@ export function neonEdgeColor(l: FlowLayout, edgeId: string): string {
 /** Tokens and notes of one frame. */
 export function renderNeonDynamic(l: FlowLayout, frame: Frame, band: number): string {
   let out = '';
+  const font = neonSpace(l.horizontal).text;
   for (const tk of frame.tokens) {
     const edge = l.edges.find((e) => e.id === tk.edgeId);
     if (!edge) continue;
     const p = pointAt(edge.route, tk.reverse ? 1 - tk.progress : tk.progress);
-    out += neonToken(neonEdgeColor(l, tk.edgeId), tk.label, ` transform="translate(${n2(p.x)},${n2(p.y)})"`);
+    out += neonToken(neonEdgeColor(l, tk.edgeId), tk.label, ` transform="translate(${n2(p.x)},${n2(p.y)})"`, font);
   }
   for (const note of frame.notes) {
-    const box = measure(note.text, NOTE_FONT, 440);
+    const box = measure(note.text, font, 440);
     const w = box.width + 32;
     const h = box.height + 22;
     const pos = notePosition(l, note.target, w, h, band);
@@ -143,11 +144,12 @@ function neonNode(
   states: ReadonlySet<NodeState>,
   frame: Frame | undefined,
   hooks: RenderHooks | undefined,
+  flat: boolean,
 ): string {
   const look = n.node.look;
   const color = neonColor(n.node);
   const k = colour(color);
-  const box = isBoxShape(n.shape) ? lookBox(n.node, true, n.width) : undefined;
+  const box = isBoxShape(n.shape) ? lookBox(n.node, true, n.width, flat) : undefined;
   const size = box?.size ?? 'normal';
   const small = size === 'small';
   const w = n.width;
@@ -248,7 +250,15 @@ export function renderNeonStructure(d: FlowDiagram, l: FlowLayout, id: string, h
   let groups = '<g class="vc-groups">';
   for (const g of l.groups) {
     const cls = g.classes.map((c) => ` vc-c-${esc(c)}`).join('');
-    groups += `<g class="vc-group${cls}" data-vc-group="${esc(g.id)}"><rect x="${n2(g.rect.x)}" y="${n2(g.rect.y)}" width="${n2(g.rect.width)}" height="${n2(g.rect.height)}" rx="18"/><text x="${n2(g.titleX ?? g.rect.x + 20)}" y="${n2(g.rect.y + TITLE_DROP)}">${esc(g.label)}</text></g>`;
+    const { color, icon } = groupLook(g.classes, d.classDefs);
+    const font = neonSpace(l.horizontal).text;
+    let at = g.titleX ?? g.rect.x + 20;
+    const middle = g.rect.y + TITLE_DROP;
+    // The accent goes through the theme's variables, so the frame's own rules still apply.
+    const tint = color ? ` style="--vc-group-fill:${color}14;--vc-group-stroke:${color};--vc-group-text:${color}"` : '';
+    const mark = icon ? iconMarkup(icon, at, middle - font / 2, font, color ?? '#cbd5e1', 2) : '';
+    if (icon) at += font + TITLE_ICON_GAP;
+    groups += `<g class="vc-group${cls}" data-vc-group="${esc(g.id)}"${tint}><rect x="${n2(g.rect.x)}" y="${n2(g.rect.y)}" width="${n2(g.rect.width)}" height="${n2(g.rect.height)}" rx="18"/>${mark}<text x="${n2(at)}" y="${n2(middle)}">${esc(g.label)}</text></g>`;
   }
   groups += '</g>';
 
@@ -272,7 +282,7 @@ export function renderNeonStructure(d: FlowDiagram, l: FlowLayout, id: string, h
     if (e.label) {
       // Labels sit above the lit lines, so activity never covers the words.
       const lb = e.label;
-      labels += `<g class="vc-nx-label"><rect x="${n2(lb.x - lb.width / 2)}" y="${n2(lb.y - lb.height / 2)}" width="${n2(lb.width)}" height="${n2(lb.height)}" rx="8" style="fill:#0b0d12;stroke:#2b303b"/>${textBlock(lb.lines, lb.x, lb.y, 29)}</g>`;
+      labels += `<g class="vc-nx-label"><rect x="${n2(lb.x - lb.width / 2)}" y="${n2(lb.y - lb.height / 2)}" width="${n2(lb.width)}" height="${n2(lb.height)}" rx="8" style="fill:#0b0d12;stroke:#2b303b"/>${textBlock(lb.lines, lb.x, lb.y, 32)}</g>`;
     }
     const xs = e.route.segments.flatMap((s) => [s.p0.x, s.c1.x, s.c2.x, s.p1.x]);
     const ys = e.route.segments.flatMap((s) => [s.p0.y, s.c1.y, s.c2.y, s.p1.y]);
@@ -290,7 +300,7 @@ export function renderNeonStructure(d: FlowDiagram, l: FlowLayout, id: string, h
     const state = frame?.nodeStates[n.id];
     const { opacity } = neonNodeLevel(frame, n.id);
     nodes += `<g class="vc-node${classes}" data-vc-node="${esc(n.id)}"${state && state !== 'idle' ? ` data-state="${state}"` : ''}${opacity < 1 ? ` opacity="${opacity}"` : ''} transform="translate(${n2(n.x)},${n2(n.y)})">`;
-    nodes += neonNode(d, n, id, colour, filter, states.get(n.id) ?? new Set(), frame, hooks);
+    nodes += neonNode(d, n, id, colour, filter, states.get(n.id) ?? new Set(), frame, hooks, !l.horizontal);
     nodes += '</g>';
   }
 

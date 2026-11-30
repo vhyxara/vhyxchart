@@ -146,7 +146,7 @@ describe('neon layout', () => {
     for (const y of [n['tool']!.y, (n['a']!.y + n['b']!.y) / 2, (n['w']!.y + n['z']!.y) / 2, (n['x']!.y + n['y']!.y) / 2]) expect(Math.abs(y - mid)).toBeLessThanOrEqual(2);
     expect(n['b']!.y - n['a']!.y - 216).toBeCloseTo(66);
     expect(n['x']!.y - n['w']!.y - 90).toBeCloseTo(28);
-    expect([l.width, l.height]).toEqual([1676, 658]);
+    expect([l.width, l.height]).toEqual([1596, 578]);
   });
 
   it('draws straight lines: every segment is level, upright or a corner', () => {

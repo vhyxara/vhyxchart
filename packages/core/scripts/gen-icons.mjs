@@ -24,7 +24,7 @@ const NAMES = [
   'clock', 'calendar', 'timer', 'circle-play', 'check', 'circle-check', 'circle-x', 'circle-alert',
   'triangle-alert', 'refresh-cw', 'activity', 'zap',
   // product
-  'rocket', 'flag', 'target', 'sparkles', 'settings', 'credit-card', 'shopping-cart',
+  'rocket', 'flag', 'target', 'sparkles', 'settings', 'credit-card', 'shopping-cart', 'pencil', 'image', 'truck',
 ];
 
 const ALLOWED = {

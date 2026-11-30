@@ -136,7 +136,7 @@ export function layoutFlow(diagram: FlowDiagram): FlowLayout {
 
   // ── Sizes ───────────────────────────────────────────────
   const neon = diagram.config.look === 'neon';
-  const sizes = new Map(diagram.nodes.map((n) => [n.id, neon ? neonNodeSize(n, () => standardSize(n)) : nodeSize(n)]));
+  const sizes = new Map(diagram.nodes.map((n) => [n.id, neon ? neonNodeSize(n, () => standardSize(n), horizontal) : nodeSize(n)]));
   const v = new Map<string, VNode>();
   diagram.nodes.forEach((n, idx) => {
     const s = sizes.get(n.id) as { width: number; height: number };

@@ -6,27 +6,21 @@
  * places everything so that each frame holds only its own.
  */
 import type { FlowDiagram, FlowEdge, NodeShape } from '../model.js';
-import { neonColor } from '../look.js';
-import { pointAt, roundedRoute, routeToPath, type Point, type Rect, type Route } from './geometry.js';
+import { groupLook, neonColor } from '../look.js';
+import { pointAt, roundedRoute, routeToPath, trimEnd, type Point, type Rect, type Route } from './geometry.js';
 import { isotonic } from './isotonic.js';
 import type { VNode } from './layered.js';
 import { isBoxShape, lookBox, NEON_SIZES } from './look-box.js';
-import { assignLineGroups, frameRoom, framesOf, mainFlow, placeGroups, type Frames } from './neon-groups.js';
+import { assignLineGroups, frameRoom, framesOf, mainFlow, placeGroups, straightenLongLines, type Frames } from './neon-groups.js';
 import { frameRects, titleSpot, TITLE_SIDE } from './neon-frames.js';
 import { lineWidth, measure } from './text.js';
 import type { FlowLayout, LaidOutEdge, LaidOutNode } from './types.js';
 
 /** Layout numbers, taken from a reference drawing 1672 units wide. */
 export const NEON = {
-  margin: 80,
   titleHeight: 64,
-  /** Gap between boxes of neighbouring ranks. */
-  rankGap: 90,
-  /** Rank gap where a shared line into one box bends, and the bend's place in it. */
-  fanInGap: 176,
+  /** Where in its gap a shared line into one box bends, and one out of a box. */
   fanInBend: 0.45,
-  /** The same for a shared line out of one box. */
-  fanOutGap: 124,
   fanOutBend: 0.4,
   /** Gap between boxes of one rank. */
   boxGap: 66,
@@ -37,26 +31,39 @@ export const NEON = {
   arrowLength: 24,
   /** Lines closer to level than this are made straight where there is room. */
   straighten: 40,
-  labelFont: 22,
-  groupPad: 28,
-  groupLabel: 36,
-  groupFont: 22,
+  groupPad: 20,
+  groupLabel: 40,
   /** Least space between a frame and a box, or another frame, outside it; and a line. */
   groupClear: 36,
   groupLineClear: 16,
 } as const;
 
+/**
+ * Sizes that depend on the direction: one set for diagrams that run sideways and
+ * one for those that run down, where height is short in a wide picture. `text` is
+ * the size of line labels, story labels, notes and group titles, chosen so that a
+ * picture 1600 x 900 keeps it at 14 px or more. `rankGap` is the least gap between
+ * ranks, `fanInGap` and `fanOutGap` the gap where a shared line bends, and the
+ * last two the room a gap needs beside a line label.
+ */
+export const neonSpace = (horizontal: boolean) =>
+  horizontal
+    ? ({ text: 26, margin: 40, rankGap: 90, fanInGap: 176, fanOutGap: 124, bentLabel: 90, plainLabel: 90 } as const)
+    : ({ text: 28, margin: 48, rankGap: 64, fanInGap: 120, fanOutGap: 90, bentLabel: 24, plainLabel: 50 } as const);
+
 /** Standard shapes are drawn this much larger, to match the neon text. */
 const SHAPE_SCALE = NEON_SIZES.normal.font / 14;
 
 /** Size of a node on the neon canvas. `standard` is its size in the standard drawing. */
-export function neonNodeSize(node: LaidOutNode['node'], standard: () => { width: number; height: number; lines: string[] }): { width: number; height: number; lines: string[] } {
+export function neonNodeSize(node: LaidOutNode['node'], standard: () => { width: number; height: number; lines: string[] }, horizontal: boolean): { width: number; height: number; lines: string[] } {
   if (isBoxShape(node.shape)) {
-    const b = lookBox(node, true);
+    const b = lookBox(node, true, 0, !horizontal);
     return { width: b.width, height: b.height, lines: b.lines };
   }
   const s = standard();
-  return { width: Math.round(s.width * SHAPE_SCALE), height: Math.round(s.height * SHAPE_SCALE), lines: s.lines };
+  const height = Math.round(s.height * SHAPE_SCALE);
+  // A decision box is flatter where the diagram runs down.
+  return { width: Math.round(s.width * SHAPE_SCALE), height: !horizontal && node.shape === 'diamond' ? Math.max(112, Math.round(height * 0.72)) : height, lines: s.lines };
 }
 
 export interface NeonInput {
@@ -163,8 +170,14 @@ function squareCorners(bundle: Bundle, branch: number, trunk: number): { branch:
   return { branch: passes(branch), junction: others.some(passes) };
 }
 
+/** Least space between two arrow tips on one side of a box. */
+const TIPS = 56;
+
+/** Space between a group's icon, as high as the title text, and the title. */
+export const TITLE_ICON_GAP = 8;
+
 /** The drawn width of a group title. It is set in a heavier weight than the width table. */
-const titleTextWidth = (label: string): number => Math.ceil(lineWidth(label, NEON.groupFont) * 1.08);
+const titleTextWidth = (label: string, font: number): number => Math.ceil(lineWidth(label, font) * 1.08);
 
 export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
   // A title with no clear spot in its frame is given room that no line can enter, and the diagram is laid out again.
@@ -182,9 +195,9 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
   // The ranks are reordered below, and a second attempt must start from the same order.
   const layers = input.layers.map((layer) => [...layer]);
   const horizontal = diagram.direction === 'LR' || diagram.direction === 'RL';
+  const space = neonSpace(horizontal);
   const titleHeight = diagram.config.title ? NEON.titleHeight : 0;
   const flip = diagram.direction === 'BT' || diagram.direction === 'RL';
-  const hasGroups = diagram.groups.length > 0;
   const vn = (id: string): VNode => v.get(id) as VNode;
   const sizeOf = new Map(diagram.nodes.map((n) => [n.id, n.look?.size ?? 'normal']));
 
@@ -248,7 +261,7 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
   const frames: Frames = framesOf(diagram, v.values());
   const framed = frames.groups.length > 0;
   const frameRules = { pad: NEON.groupPad, title: NEON.groupLabel, clear: NEON.groupClear, lineClear: NEON.groupLineClear };
-  const titleWidths = new Map(frames.groups.map((g) => [g.id, titleTextWidth(g.label)]));
+  const titleWidths = new Map(frames.groups.map((g) => [g.id, titleTextWidth(g.label, space.text) + (groupLook(g.classes, diagram.classDefs).icon ? space.text + TITLE_ICON_GAP : 0)]));
   // The room for a title: running down, a column beside the group's boxes; running sideways, a wider left side.
   const titleColumn = new Map<string, number>();
   const lead = new Map<string, number>();
@@ -293,6 +306,17 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
       level: mainFlow(inRankOrder, [...chains.values()].map((c) => ({ from: c[0] as string, to: c[c.length - 1] as string })), (id) => vn(id).group !== undefined),
     });
   }
+  if (!framed) {
+    // Without frames too, a long line keeps one place along its length where its neighbours leave room.
+    const all = layers.flat();
+    const index = new Map(all.map((n, i) => [n.id, i]));
+    const at = all.map((n) => n.x);
+    const order = layers.flatMap((layer) => layer.slice(1).map((n, i) => ({ from: index.get(layer[i]!.id)!, to: index.get(n.id)!, least: sep(layer[i]!, n) })));
+    const long = [...chains.values()].map((c) => c.slice(1, -1).map((id) => index.get(id)!));
+    // Twice: a line that has moved out of the way may let an earlier one become straight.
+    for (let pass = 0; pass < 2; pass++) straightenLongLines(at, order, long, Infinity);
+    all.forEach((n, i) => (n.x = at[i]!));
+  }
   const room = frameRoom(frames, layers.length, frameRules, horizontal, flip, lead);
 
   // ── Ports: one place per shared group or single edge on each side of a box ──
@@ -328,26 +352,51 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     const node = vn(side.slice(side.indexOf(' ') + 1));
     const sorted = [...users.entries()].sort((a, b) => mean(a[1].toward) - mean(b[1].toward) || a[1].first - b[1].first);
     sorted.forEach(([user], i) => {
-      const span = node.w * 0.6;
+      const span = Math.max(node.w * 0.6, Math.min(node.w * 0.8, TIPS * (sorted.length - 1)));
       ports.set(`${side}\u0000${user}`, sorted.length === 1 ? node.x : node.x - span / 2 + (span * i) / (sorted.length - 1));
     });
   }
   const portOf = (key: [string, string]): number => ports.get(`${key[0]}\u0000${key[1]}`) as number;
 
-  // A nearly level edge is drawn straight when one end has its side to itself.
+  // A step shorter than two corners looks like a fault. An end of such a step moves
+  // along its box, to make the stretch level, or else to make the step a full one.
+  const full = NEON.corner * 2;
+  const small = (d: number): boolean => d >= 0.5 && d < full - 0.5;
+  /** The cross positions along an edge: its start port, any dummies, its end port. */
+  const stopsOf = (id: string, chain: string[]): number[] => {
+    const k = portKey.get(id)!;
+    return [portOf(k.upper), ...chain.slice(1, -1).map((d) => vn(d).x), portOf(k.lower)];
+  };
+  /** Moves a port to `to` if it stays well on its box, in its order, and makes no new small step. */
+  const move = (key: [string, string], node: VNode, to: number): boolean => {
+    const from = portOf(key);
+    // A single line into a pointed or round shape keeps to the tip.
+    const pointed = node.shape === 'diamond' || node.shape === 'circle' || node.shape === 'doublecircle';
+    if ((pointed && sides.get(key[0])!.size === 1) || Math.abs(to - node.x) > node.w * 0.4) return false;
+    for (const user of sides.get(key[0])!.keys()) {
+      const other = portOf([key[0], user]);
+      if (user !== key[1] && (to - other) * Math.sign(from - other) < Math.min(TIPS, Math.abs(from - other))) return false;
+    }
+    const steps = (): number =>
+      [...chains].filter(([id]) => Object.values(portKey.get(id) ?? {}).some((p) => p[0] === key[0] && p[1] === key[1])).reduce((sum, [id, chain]) => sum + stopsOf(id, chain).filter((x, i, xs) => i > 0 && small(Math.abs(x - xs[i - 1]!))).length, 0);
+    const before = steps();
+    ports.set(`${key[0]}\u0000${key[1]}`, to);
+    if (steps() < before) return true;
+    ports.set(`${key[0]}\u0000${key[1]}`, from);
+    return false;
+  };
   for (const [id, chain] of chains) {
     const k = portKey.get(id);
-    if (!k || chain.length !== 2 || member.has(id)) continue;
-    const du = Math.abs(portOf(k.upper) - portOf(k.lower));
-    if (du === 0) continue;
-    for (const [free, other, nodeId] of [[k.lower, k.upper, chain[1]], [k.upper, k.lower, chain[0]]] as const) {
-      const node = vn(nodeId as string);
-      // Lines into pointed and round shapes keep to the tip.
-      if (node.shape === 'diamond' || node.shape === 'circle' || node.shape === 'doublecircle') continue;
-      if (sides.get(free[0])!.size === 1 && du <= NEON.straighten && Math.abs(portOf(other) - node.x) <= node.w * 0.3) {
-        ports.set(`${free[0]}\u0000${free[1]}`, portOf(other));
-        break;
-      }
+    if (!k) continue;
+    for (let i = 0; i + 1 < chain.length; i++) {
+      const xs = stopsOf(id, chain);
+      if (!small(Math.abs(xs[i]! - xs[i + 1]!))) continue;
+      // Only an end of the line has a port to move: the lower one first.
+      const ends = [
+        ...(i + 2 === chain.length ? [{ key: k.lower, node: vn(chain[i + 1]!), mine: xs[i + 1]!, other: xs[i]! }] : []),
+        ...(i === 0 ? [{ key: k.upper, node: vn(chain[0]!), mine: xs[0]!, other: xs[1]! }] : []),
+      ];
+      if (!ends.some((e) => move(e.key, e.node, e.other))) ends.some((e) => move(e.key, e.node, e.other + Math.sign(e.mine - e.other) * full));
     }
   }
 
@@ -359,10 +408,15 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     if (!k) continue;
     stops.set(id, [portOf(k.upper), ...chain.slice(1, -1).map((d) => vn(d).x), portOf(k.lower)]);
   }
+  /** A label goes on the end of its line that has fewer lines next to it. */
+  const nearUpper = (id: string): boolean => {
+    const k = portKey.get(id)!;
+    return sides.get(k.lower[0])!.size > sides.get(k.upper[0])!.size;
+  };
   const gaps = layers.map(() => new Map<string, Bundle>());
   const bundleOf = new Map<string, Bundle>();
   const labelBoxes = new Map(
-    diagram.edges.filter((e) => e.label).map((e) => [e.id, measure(e.label as string, NEON.labelFont, 220)]),
+    diagram.edges.filter((e) => e.label).map((e) => [e.id, measure(e.label as string, space.text, 220)]),
   );
   const labelRoom = layers.map(() => 0);
   for (const e of diagram.edges) {
@@ -390,15 +444,16 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     if (box) {
       const along = horizontal ? box.width + 24 : box.height + 12;
       const bent = xs.some((x, i) => i > 0 && Math.abs(x - (xs[i - 1] as number)) >= 2);
-      for (let i = 0; i + 1 < xs.length; i++) labelRoom[top + i] = Math.max(labelRoom[top + i] as number, bent ? along * 2 + 90 : along + 90);
+      const at = nearUpper(e.id) ? top : top + xs.length - 2;
+      labelRoom[at] = Math.max(labelRoom[at] as number, bent ? along * 2 + space.bentLabel : along + space.plainLabel);
     }
   }
   const lanes = gaps.map((gap) => assignLanes([...gap.values()]));
   const gapSize = gaps.map((gap, r) => {
     const shared = new Set([...gap.values()].map((b) => b.shared));
-    const bend = shared.has('in') ? NEON.fanInGap : shared.has('out') ? NEON.fanOutGap : NEON.rankGap;
-    const laneRoom = ((lanes[r] as number) - 1) * 28 + NEON.rankGap;
-    const size = Math.max(bend, laneRoom, labelRoom[r] as number) + (hasGroups ? NEON.groupLabel + NEON.groupPad : 0);
+    const bend = shared.has('in') ? space.fanInGap : shared.has('out') ? space.fanOutGap : space.rankGap;
+    const laneRoom = ((lanes[r] as number) - 1) * 28 + space.rankGap;
+    const size = Math.max(bend, laneRoom, labelRoom[r] as number);
     // Frames that end or start here need their room, and the bends need theirs between them.
     const frameEdges = (room.ends[r] as number) + (room.starts[r] as number);
     return frameEdges > 0 ? Math.max(size, frameEdges + laneRoom) : size;
@@ -421,7 +476,10 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     const at = count <= 1 ? single : 0.28 + (0.36 * b.lane) / (count - 1);
     // Bends keep out of the room of frames that end or start here, and so out of every title strip.
     const from = room.ends[r] as number;
-    return (rankStart[r] as number) + (rankSize[r] as number) + from + at * ((gapSize[r] as number) - from - (room.starts[r] as number));
+    const length = (gapSize[r] as number) - from - (room.starts[r] as number);
+    // A single bend in a short gap stays far enough from the arrow head for its corner to be round.
+    const within = count <= 1 ? Math.min(at * length, Math.max(length / 3, length - NEON.arrowGap - NEON.arrowLength - NEON.corner)) : at * length;
+    return (rankStart[r] as number) + (rankSize[r] as number) + from + within;
   };
 
   const toXY = (cross: number, rank: number): Point => {
@@ -493,11 +551,8 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
       const isSquare = (p: Point): boolean => corners.some((q) => Math.abs(p.x - q.x) < 0.01 && Math.abs(p.y - q.y) < 0.01);
       route = roundedRoute(xy, NEON.corner, reserve(e.tail), reserve(e.head), isSquare);
       if (labelBoxes.has(e.id)) {
-        // Put the label on the end that has fewer lines next to it.
-        const k = portKey.get(e.id)!;
-        const nearUpper = sides.get(k.lower[0])!.size > sides.get(k.upper[0])!.size;
         const gapMiddle = (r: number): number => (rankStart[r] as number) + (rankSize[r] as number) + (gapSize[r] as number) / 2;
-        labelAt = nearUpper
+        labelAt = nearUpper(e.id)
           ? toXY(xs[0] as number, firstBend === undefined ? gapMiddle(upper.rank) : (startV + firstBend) / 2)
           : toXY(cross, lastBend === undefined ? gapMiddle(lower.rank - 1) : (lastBend + endV) / 2);
       }
@@ -517,10 +572,27 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     });
   }
 
+  // A label that would lie on a box, an arrow head or an earlier label slides along its line to the nearest clear place.
+  const taken: Array<{ x: number; y: number; width: number; height: number }> = [...laid.values()];
+  const headRoom = NEON.arrowLength + 16;
+  for (const e of edges) {
+    const end = e.edge.head === 'none' ? undefined : trimEnd(e.route, NEON.arrowGap + NEON.arrowLength / 2).segments.slice(-1)[0]?.p1;
+    if (end) taken.push({ x: end.x, y: end.y, width: headRoom, height: headRoom });
+  }
+  for (const { label, route } of edges) {
+    if (!label) continue;
+    const clear = (p: Point): boolean => taken.every((r) => Math.abs(p.x - r.x) >= (label.width + r.width) / 2 || Math.abs(p.y - r.y) >= (label.height + r.height) / 2);
+    for (let k = 0; !clear(label) && k < 40; k++) {
+      const p = pointAt(route, 0.5 + (k % 2 ? 1 : -1) * Math.ceil((k + 1) / 2) * 0.024);
+      if (clear(p)) Object.assign(label, p);
+    }
+    taken.push(label);
+  }
+
   const groups = frameRects(frames, laid, across, frameRules, horizontal, lead);
   const crowded: string[] = [];
   for (const g of groups) {
-    const spot = titleSpot(g.rect, titleWidths.get(g.id) as number, edges, NEON.groupFont);
+    const spot = titleSpot(g.rect, titleWidths.get(g.id) as number, edges, space.text);
     if (spot === undefined) crowded.push(g.id);
     else g.titleX = spot;
   }
@@ -537,8 +609,8 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
   const minY = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0;
   const maxX = boxes.length ? Math.max(...boxes.map((b) => b.x + b.width)) : 0;
   const maxY = boxes.length ? Math.max(...boxes.map((b) => b.y + b.height)) : 0;
-  const dx = NEON.margin - minX;
-  const dy = NEON.margin + titleHeight - minY;
+  const dx = space.margin - minX;
+  const dy = space.margin + titleHeight - minY;
   const shift = (p: Point): Point => ({ x: p.x + dx, y: p.y + dy });
   for (const n of laid.values()) {
     n.x += dx;
@@ -557,12 +629,12 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     if (g.titleX !== undefined) g.titleX += dx;
   }
 
-  const titleWidth = diagram.config.title ? measure(diagram.config.title, 34, 4000).width + NEON.margin * 2 : 0;
+  const titleWidth = diagram.config.title ? measure(diagram.config.title, 34, 4000).width + space.margin * 2 : 0;
   const layout: FlowLayout = {
     kind: 'flow',
     look: 'neon',
-    width: Math.ceil(Math.max(maxX - minX + NEON.margin * 2, titleWidth, 320)),
-    height: Math.ceil(maxY - minY + NEON.margin * 2 + titleHeight),
+    width: Math.ceil(Math.max(maxX - minX + space.margin * 2, titleWidth, 320)),
+    height: Math.ceil(maxY - minY + space.margin * 2 + titleHeight),
     nodes: [...laid.values()],
     edges,
     groups,
