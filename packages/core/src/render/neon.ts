@@ -12,6 +12,7 @@ import type { FlowLayout, LaidOutEdge, LaidOutNode } from '../layout/types.js';
 import { pointAt, reverseRoute, routeToPath, trimEnd, type Route } from '../layout/geometry.js';
 import { isBoxShape, lookBox, NEON_SIZES } from '../layout/look-box.js';
 import { NEON } from '../layout/neon.js';
+import { TITLE_DROP } from '../layout/neon-frames.js';
 import { measure } from '../layout/text.js';
 import { iconMarkup, neonColor, NEON_ACCENTS } from '../look.js';
 import type { Frame } from '../timeline/index.js';
@@ -247,7 +248,7 @@ export function renderNeonStructure(d: FlowDiagram, l: FlowLayout, id: string, h
   let groups = '<g class="vc-groups">';
   for (const g of l.groups) {
     const cls = g.classes.map((c) => ` vc-c-${esc(c)}`).join('');
-    groups += `<g class="vc-group${cls}" data-vc-group="${esc(g.id)}"><rect x="${n2(g.rect.x)}" y="${n2(g.rect.y)}" width="${n2(g.rect.width)}" height="${n2(g.rect.height)}" rx="18"/><text x="${n2(g.rect.x + 20)}" y="${n2(g.rect.y + 24)}">${esc(g.label)}</text></g>`;
+    groups += `<g class="vc-group${cls}" data-vc-group="${esc(g.id)}"><rect x="${n2(g.rect.x)}" y="${n2(g.rect.y)}" width="${n2(g.rect.width)}" height="${n2(g.rect.height)}" rx="18"/><text x="${n2(g.titleX ?? g.rect.x + 20)}" y="${n2(g.rect.y + TITLE_DROP)}">${esc(g.label)}</text></g>`;
   }
   groups += '</g>';
 

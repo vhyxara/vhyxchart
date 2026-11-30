@@ -2,16 +2,18 @@
  * Placement and line routing for `look: neon`. Ranking and ordering come from
  * the standard layered layout; this module places boxes with the neon gaps and
  * draws straight lines with rounded right-angle corners. Edges that look the
- * same and share an end run along one trunk.
+ * same and share an end run along one trunk. With groups, `neon-groups.ts` then
+ * places everything so that each frame holds only its own.
  */
 import type { FlowDiagram, FlowEdge, NodeShape } from '../model.js';
 import { neonColor } from '../look.js';
 import { pointAt, roundedRoute, routeToPath, type Point, type Rect, type Route } from './geometry.js';
-import { layoutGroups } from './groups.js';
 import { isotonic } from './isotonic.js';
 import type { VNode } from './layered.js';
 import { isBoxShape, lookBox, NEON_SIZES } from './look-box.js';
-import { measure } from './text.js';
+import { assignLineGroups, frameRoom, framesOf, mainFlow, placeGroups, type Frames } from './neon-groups.js';
+import { frameRects, titleSpot, TITLE_SIDE } from './neon-frames.js';
+import { lineWidth, measure } from './text.js';
 import type { FlowLayout, LaidOutEdge, LaidOutNode } from './types.js';
 
 /** Layout numbers, taken from a reference drawing 1672 units wide. */
@@ -39,6 +41,9 @@ export const NEON = {
   groupPad: 28,
   groupLabel: 36,
   groupFont: 22,
+  /** Least space between a frame and a box, or another frame, outside it; and a line. */
+  groupClear: 36,
+  groupLineClear: 16,
 } as const;
 
 /** Standard shapes are drawn this much larger, to match the neon text. */
@@ -158,10 +163,27 @@ function squareCorners(bundle: Bundle, branch: number, trunk: number): { branch:
   return { branch: passes(branch), junction: others.some(passes) };
 }
 
+/** The drawn width of a group title. It is set in a heavier weight than the width table. */
+const titleTextWidth = (label: string): number => Math.ceil(lineWidth(label, NEON.groupFont) * 1.08);
+
 export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
-  const { v, layers, chains, reversed, sizes } = input;
+  // A title with no clear spot in its frame is given room that no line can enter, and the diagram is laid out again.
+  const titleRoom = new Set<string>();
+  let result = attempt(diagram, input, titleRoom);
+  while (result.crowded.some((id) => !titleRoom.has(id))) {
+    for (const id of result.crowded) titleRoom.add(id);
+    result = attempt(diagram, input, titleRoom);
+  }
+  return result.layout;
+}
+
+function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<string>): { layout: FlowLayout; crowded: string[] } {
+  const { v, chains, reversed, sizes } = input;
+  // The ranks are reordered below, and a second attempt must start from the same order.
+  const layers = input.layers.map((layer) => [...layer]);
   const horizontal = diagram.direction === 'LR' || diagram.direction === 'RL';
   const titleHeight = diagram.config.title ? NEON.titleHeight : 0;
+  const flip = diagram.direction === 'BT' || diagram.direction === 'RL';
   const hasGroups = diagram.groups.length > 0;
   const vn = (id: string): VNode => v.get(id) as VNode;
   const sizeOf = new Map(diagram.nodes.map((n) => [n.id, n.look?.size ?? 'normal']));
@@ -221,6 +243,47 @@ export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
       layer.forEach((n, i) => (n.x = (fitted[i] as number) + (offsets[i] as number)));
     }
   }
+
+  // ── Frames: each group's place across the flow ───────────
+  const frames: Frames = framesOf(diagram, v.values());
+  const framed = frames.groups.length > 0;
+  const frameRules = { pad: NEON.groupPad, title: NEON.groupLabel, clear: NEON.groupClear, lineClear: NEON.groupLineClear };
+  const titleWidths = new Map(frames.groups.map((g) => [g.id, titleTextWidth(g.label)]));
+  // The room for a title: running down, a column beside the group's boxes; running sideways, a wider left side.
+  const titleColumn = new Map<string, number>();
+  const lead = new Map<string, number>();
+  for (const g of frames.groups) {
+    if (!titleRoom.has(g.id)) continue;
+    const width = titleWidths.get(g.id) as number;
+    if (!horizontal) {
+      titleColumn.set(g.id, width + NEON.groupLineClear * 2);
+      continue;
+    }
+    const left = (frames.span.get(g.id) as [number, number])[flip ? 1 : 0];
+    // Lines bend between columns only, so the title is clear above the boxes of the frame's first column.
+    const column = Math.max(0, ...(layers[left] as VNode[]).filter((n) => !n.dummy && frames.path(n.group).includes(g.id)).map((n) => n.h));
+    lead.set(g.id, Math.max(0, width + TITLE_SIDE * 2 - column - NEON.groupPad * 2));
+  }
+  let across = new Map<string, { low: number; high: number }>();
+  if (framed) {
+    assignLineGroups(frames, v, chains);
+    const inRankOrder = layers.flat().filter((n) => !n.dummy).map((n) => n.id);
+    across = placeGroups({
+      layers,
+      chains,
+      frames,
+      rules: frameRules,
+      horizontal,
+      apart: sep,
+      straight: NEON.corner * 2,
+      looped,
+      loopRoom: NEON.boxGap,
+      titleWidth: titleWidths,
+      titleColumn,
+      level: mainFlow(inRankOrder, [...chains.values()].map((c) => ({ from: c[0] as string, to: c[c.length - 1] as string })), (id) => vn(id).group !== undefined),
+    });
+  }
+  const room = frameRoom(frames, layers.length, frameRules, horizontal, flip, lead);
 
   // ── Ports: one place per shared group or single edge on each side of a box ──
   const member = shareEdges(diagram, reversed);
@@ -325,8 +388,11 @@ export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
   const gapSize = gaps.map((gap, r) => {
     const shared = new Set([...gap.values()].map((b) => b.shared));
     const bend = shared.has('in') ? NEON.fanInGap : shared.has('out') ? NEON.fanOutGap : NEON.rankGap;
-    const room = ((lanes[r] as number) - 1) * 28 + NEON.rankGap;
-    return Math.max(bend, room, labelRoom[r] as number) + (hasGroups ? NEON.groupLabel + NEON.groupPad : 0);
+    const laneRoom = ((lanes[r] as number) - 1) * 28 + NEON.rankGap;
+    const size = Math.max(bend, laneRoom, labelRoom[r] as number) + (hasGroups ? NEON.groupLabel + NEON.groupPad : 0);
+    // Frames that end or start here need their room, and the bends need theirs between them.
+    const frameEdges = (room.ends[r] as number) + (room.starts[r] as number);
+    return frameEdges > 0 ? Math.max(size, frameEdges + laneRoom) : size;
   });
 
   // ── Positions along ranks ────────────────────────────────
@@ -344,10 +410,11 @@ export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
     const onlyOut = [...(gaps[r] as Map<string, Bundle>).values()].every((x) => x.shared === 'out');
     const single = labelled ? 0.5 : onlyOut ? NEON.fanOutBend : NEON.fanInBend;
     const at = count <= 1 ? single : 0.28 + (0.36 * b.lane) / (count - 1);
-    return (rankStart[r] as number) + (rankSize[r] as number) + at * (gapSize[r] as number);
+    // Bends keep out of the room of frames that end or start here, and so out of every title strip.
+    const from = room.ends[r] as number;
+    return (rankStart[r] as number) + (rankSize[r] as number) + from + at * ((gapSize[r] as number) - from - (room.starts[r] as number));
   };
 
-  const flip = diagram.direction === 'BT' || diagram.direction === 'RL';
   const toXY = (cross: number, rank: number): Point => {
     const rr = flip ? total - rank : rank;
     return horizontal ? { x: rr, y: cross } : { x: cross, y: rr };
@@ -441,7 +508,13 @@ export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
     });
   }
 
-  const groups = layoutGroups(diagram, laid.values(), NEON.groupPad, NEON.groupLabel, NEON.groupFont);
+  const groups = frameRects(frames, laid, across, frameRules, horizontal, lead);
+  const crowded: string[] = [];
+  for (const g of groups) {
+    const spot = titleSpot(g.rect, titleWidths.get(g.id) as number, edges, NEON.groupFont);
+    if (spot === undefined) crowded.push(g.id);
+    else g.titleX = spot;
+  }
 
   // ── Normalise into the viewport ─────────────────────────
   const around = (x: number, y: number, width: number, height: number): Rect => ({ x: x - width / 2, y: y - height / 2, width, height });
@@ -470,10 +543,13 @@ export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
       e.label.y += dy;
     }
   }
-  for (const g of groups) g.rect = { ...g.rect, x: g.rect.x + dx, y: g.rect.y + dy };
+  for (const g of groups) {
+    g.rect = { ...g.rect, x: g.rect.x + dx, y: g.rect.y + dy };
+    if (g.titleX !== undefined) g.titleX += dx;
+  }
 
   const titleWidth = diagram.config.title ? measure(diagram.config.title, 34, 4000).width + NEON.margin * 2 : 0;
-  return {
+  const layout: FlowLayout = {
     kind: 'flow',
     look: 'neon',
     width: Math.ceil(Math.max(maxX - minX + NEON.margin * 2, titleWidth, 320)),
@@ -484,6 +560,7 @@ export function layoutNeon(diagram: FlowDiagram, input: NeonInput): FlowLayout {
     titleHeight,
     horizontal,
   };
+  return { layout, crowded };
 }
 
 function pointOn(s: Route['segments'][number], t: number): Point {

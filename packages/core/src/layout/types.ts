@@ -33,6 +33,8 @@ export interface LaidOutGroup {
   rect: Rect;
   depth: number;
   classes: string[];
+  /** `look: neon` only: where the title starts, chosen so that no line crosses it. */
+  titleX?: number;
 }
 
 /** Complete flow layout. */
