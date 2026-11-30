@@ -199,6 +199,45 @@ function settle(count: number, rules: Rule[], links: Link[], blocks: number[][])
 }
 
 /**
+ * Makes each pair in `pairs` one value, so that the two are exactly level. A
+ * pair is left as it is when the rules put one of them past the other. Returns,
+ * for every value, the one that now stands for it.
+ */
+function holdLevel(count: number, rules: Rule[], pairs: ReadonlyArray<readonly [number, number]>): number[] {
+  const stand = Array.from({ length: count }, (_, i) => i);
+  const of = (i: number): number => (stand[i] === i ? i : (stand[i] = of(stand[i]!)));
+  const members = stand.map((i) => [i]);
+  const out: Rule[][] = stand.map(() => []);
+  for (const rule of rules) out[rule.from]!.push(rule);
+  /** Whether the rules put `to` after `from`, directly or through others. */
+  const leads = (from: number, to: number): boolean => {
+    const seen = new Set([from]);
+    const waiting = [from];
+    while (waiting.length > 0) {
+      for (const member of members[waiting.pop()!]!) {
+        for (const rule of out[member]!) {
+          const next = of(rule.to);
+          if (next === to) return true;
+          if (!seen.has(next)) {
+            seen.add(next);
+            waiting.push(next);
+          }
+        }
+      }
+    }
+    return false;
+  };
+  for (const [a, b] of pairs) {
+    const x = of(a);
+    const y = of(b);
+    if (x === y || leads(x, y) || leads(y, x)) continue;
+    stand[y] = x;
+    members[x]!.push(...members[y]!);
+  }
+  return stand.map((_, i) => of(i));
+}
+
+/**
  * A long line has a point in every rank it passes, and each may be pushed a
  * little differently, leaving tiny steps. Neighbouring points that differ by
  * less than `step` are put in one place, where every rule allows one.
@@ -256,6 +295,8 @@ export interface Placement {
   titleColumn: ReadonlyMap<string, number>;
   /** Pairs of boxes on the main flow that should be level. */
   level: ReadonlyArray<readonly [string, string]>;
+  /** Pairs of boxes to hold exactly level, where the frames allow it: their line is straight without frames. */
+  keep: ReadonlyArray<readonly [string, string]>;
 }
 
 /** How strongly each kind of connection asks for its ends to be level. */
@@ -359,7 +400,15 @@ export function placeGroups(input: Placement): Map<string, { low: number; high: 
     ...contents.get(g.id)!,
     ...frames.groups.filter((inner) => frames.path(inner.id).includes(g.id)).flatMap((inner) => [low.get(inner.id)!, high.get(inner.id)!]),
   ]);
-  const at = settle(all.length + frames.groups.length * 2, must, links, blocks);
+  const count = all.length + frames.groups.length * 2;
+  const one = holdLevel(count, must, input.keep.map(([a, b]) => [index.get(a)!, index.get(b)!] as const));
+  const settled = settle(
+    count,
+    must.map((r) => ({ ...r, from: one[r.from]!, to: one[r.to]! })),
+    links.map((l) => ({ ...l, a: one[l.a]!, b: one[l.b]! })),
+    blocks.map((block) => [...new Set(block.map((i) => one[i]!))]),
+  );
+  const at = one.map((i) => settled[i]!);
   straightenLongLines(at, must, [...chains.values()].map((chain) => chain.slice(1, -1).map((id) => index.get(id)!)), input.straight);
 
   const middle = (Math.min(...all.map((_, i) => at[i]!)) + Math.max(...all.map((_, i) => at[i]!))) / 2;

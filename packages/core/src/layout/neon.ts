@@ -264,10 +264,19 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     const column = Math.max(0, ...(layers[left] as VNode[]).filter((n) => !n.dummy && frames.path(n.group).includes(g.id)).map((n) => n.h));
     lead.set(g.id, Math.max(0, width + TITLE_SIDE * 2 - column - NEON.groupPad * 2));
   }
+  const member = shareEdges(diagram, reversed);
   let across = new Map<string, { low: number; high: number }>();
   if (framed) {
     assignLineGroups(frames, v, chains);
     const inRankOrder = layers.flat().filter((n) => !n.dummy).map((n) => n.id);
+    // The places so far are those without frames. A line that is level in them, inside one
+    // group or outside all of them, stays level. One that crosses a frame may have to follow it.
+    const keep = [...chains].flatMap(([id, c]): Array<[string, string]> => {
+      const [from, to] = [vn(c[0] as string), vn(c[c.length - 1] as string)];
+      // A branch of a shared line has no end of its own to move, so only a level one counts.
+      const level = Math.abs(from.x - to.x) <= (member.has(id) ? 2 : NEON.straighten);
+      return c.length === 2 && from.group === to.group && level ? [[from.id, to.id]] : [];
+    });
     across = placeGroups({
       layers,
       chains,
@@ -280,13 +289,13 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
       loopRoom: NEON.boxGap,
       titleWidth: titleWidths,
       titleColumn,
+      keep,
       level: mainFlow(inRankOrder, [...chains.values()].map((c) => ({ from: c[0] as string, to: c[c.length - 1] as string })), (id) => vn(id).group !== undefined),
     });
   }
   const room = frameRoom(frames, layers.length, frameRules, horizontal, flip, lead);
 
   // ── Ports: one place per shared group or single edge on each side of a box ──
-  const member = shareEdges(diagram, reversed);
   interface User {
     toward: number[];
     ends: string[];

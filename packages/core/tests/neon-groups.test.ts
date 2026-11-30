@@ -31,6 +31,12 @@ function pointsOn(l: FlowLayout, i: number): Point[] {
   return l.edges[i]!.route.segments.flatMap((segment) => sampleRoute({ segments: [segment] }, 96).points);
 }
 
+/** Whether two drawn lines cross each other. */
+function meet(a: Point[], b: Point[]): boolean {
+  const side = (p: Point, q: Point, r: Point): number => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  return a.some((p, i) => i > 0 && b.some((r, k) => k > 0 && side(a[i - 1]!, p, b[k - 1]!) * side(a[i - 1]!, p, r) < 0 && side(b[k - 1]!, r, a[i - 1]!) * side(b[k - 1]!, r, p) < 0));
+}
+
 function broken(d: FlowDiagram, l: FlowLayout): string[] {
   const out: string[] = [];
   const numbers = [l.width, l.height, ...l.nodes.flatMap((n) => [n.x, n.y]), ...l.groups.flatMap((g) => [g.rect.x, g.rect.y, g.rect.width, g.rect.height])];
@@ -175,6 +181,53 @@ describe('groups in the neon look', () => {
     // Where the main flow enters a frame, and where it comes out again. A box is 216 units high.
     expect(Math.abs(y('gate') - y('user'))).toBeLessThan(20);
     expect(Math.abs(y('bus') - y('user'))).toBeLessThan(40);
+  });
+
+  // Pay and Stock share a frame. Stock gave way to Bank, which is below it and outside the
+  // frame, half way, and its line then climbed across the line from Pay to the other frame.
+  // The colours matter: without them the three lines out of Pay would run as one.
+  const LEVEL = `  user[User] --> cache[Edge cache]
+  cache --> site[Site]
+  subgraph services [Services]
+    gate[Gate]
+    list[List]
+    cart[Cart]
+    pay[Pay]
+    stock[Stock]
+  end
+  subgraph data [Data]
+    goods[Goods]
+    carts[Carts]
+    ledger[Ledger]
+  end
+  site --> gate
+  gate --> list
+  gate --> cart
+  gate --> pay
+  list --> goods
+  cart --> carts
+  pay --> ledger
+  pay --> stock
+  pay --> bank[Bank]
+  ledger --> bus[Bus]
+  bus --> mail[Mail]
+  bus --> stats[Stats]
+  classDef part size:small,accent:blue
+  class list,cart,pay,stock part
+  classDef store size:small,accent:green
+  class goods,carts,ledger store
+  style gate accent:purple
+  style bank accent:orange
+  style bus accent:orange`;
+
+  // Sideways only: running down, this line has a bend with or without frames.
+  it.each(['LR', 'RL'])('keep a straight line inside a frame straight, and free of crossings, %s', (direction) => {
+    const { d, l } = neon(LEVEL, direction);
+    const place = (id: string): number => l.nodes.find((n) => n.id === id)![l.horizontal ? 'y' : 'x'];
+    expect(Math.abs(place('stock') - place('pay'))).toBeLessThan(0.5);
+    const from = (id: string): Point[] => pointsOn(l, l.edges.findIndex((e) => e.from === 'pay' && e.to === id));
+    expect(meet(from('stock'), from('ledger'))).toBe(false);
+    expect(broken(d, l)).toEqual([]);
   });
 
   it('give a title a clear spot when lines enter a frame from above', () => {
