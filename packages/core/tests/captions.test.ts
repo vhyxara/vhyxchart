@@ -1,0 +1,70 @@
+/** What a person reads while a story plays: the names on the diagram, never the ids behind them. */
+import { describe, expect, it } from 'vitest';
+import { parse, compileTimeline, frameAt, layout, renderSvg, renderAnimatedSvg } from '../src/index.js';
+
+const captions = (source: string, story = 0): string[] => compileTimeline(parse(source).diagram, story).steps.map((s) => s.label);
+
+const FLOW = `---
+look: neon
+---
+flowchart LR
+  q7[Web app] --> q8["Auth<br/>service"]
+  q8 --> q9[User store]
+  subgraph q10 [Back office]
+    q9
+  end
+  q8 --> plain
+  scenario Sign in
+    q7 -> q8 : log in
+    q8 is active
+    q7, q9 are done
+    highlight q9
+    q10 is active
+    together
+      q8 -> q9
+      q8 -> plain
+    end
+    note q8 : checking the q8 way
+    caption Written words stay: q7 -> q8`;
+
+describe('playback captions', () => {
+  it('use the names on boxes and groups, on one line', () => {
+    expect(captions(FLOW)).toEqual([
+      'Web app → Auth service: log in',
+      'Auth service is active',
+      'Web app, User store are done',
+      'highlight User store',
+      'Back office is active',
+      // A box written without a name is known by what it is called.
+      'Auth service → User store · Auth service → plain',
+      // Text the author wrote is shown as written.
+      'checking the q8 way',
+      'Written words stay: q7 -> q8',
+    ]);
+  });
+
+  it('read alike for two boxes with one name, and keep a long name whole', () => {
+    const long = 'A very long box name that goes on to say exactly what this part of the system does for people';
+    expect(captions(`flowchart LR\n  a[Worker] --> b[Worker]\n  b --> c[${long}]\n  scenario s\n    a -> b\n    c is done`)).toEqual(['Worker → Worker', `${long} is done`]);
+  });
+
+  it('use participant names in sequence diagrams', () => {
+    expect(captions('sequenceDiagram\n  participant w1 as Web app\n  actor s1 as Shopper\n  s1->>w1: open\n  w1-->>s1: page')).toEqual(['Shopper → Web app: open', 'Web app → Shopper: page']);
+  });
+
+  it('use state names in state diagrams', () => {
+    expect(captions('stateDiagram-v2\n  state "Waiting for payment" as w1\n  w1 --> w2\n  scenario s\n    w1 is active\n    w1 -> w2')).toEqual(['Waiting for payment is active', 'Waiting for payment → w2']);
+  });
+
+  it('put no id in any drawing of the story, and leave the diagram as written', () => {
+    const { diagram } = parse(FLOW);
+    const before = JSON.stringify(diagram);
+    const l = layout(diagram);
+    const timeline = compileTimeline(diagram, 0);
+    const drawings = [renderSvg(diagram, l), renderAnimatedSvg(diagram), ...timeline.steps.flatMap((s) => [(s.start + s.end) / 2, s.end]).map((at) => renderSvg(diagram, l, { frame: frameAt(timeline, at) }))];
+    // The words a drawing shows, without the two the author wrote with ids in them.
+    const words = drawings.flatMap((svg) => [...svg.replace(/<style>.*?<\/style>/gs, '').matchAll(/>([^<>]+)</g)].map((m) => m[1]!)).filter((t) => !t.includes('the q8 way') && !t.includes('stay: q7'));
+    expect(words.filter((t) => /\bq(7|8|9|10)\b/.test(t))).toEqual([]);
+    expect(JSON.stringify(diagram)).toBe(before);
+  });
+});

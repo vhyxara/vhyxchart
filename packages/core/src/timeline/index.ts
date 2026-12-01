@@ -68,14 +68,32 @@ function edgeFor(d: FlowDiagram, from: string, to: string): { id: string; revers
   return back ? { id: back.id, reverse: true } : null;
 }
 
-function describe(step: Step): string {
+/**
+ * What a person reads for an id: the name written on the box, group or
+ * participant, on one line and in full. Two that share a name read alike; the
+ * lit box or line shows which is meant. The start and end marks of a state
+ * diagram are "start" and "end"; an id the diagram does not know stays as it is.
+ */
+function names(d: Diagram): (id: string) => string {
+  const shown = new Map<string, string>();
+  if (d.kind === 'flow') {
+    for (const n of d.nodes) shown.set(n.id, n.shape === 'start' || n.shape === 'end' ? n.shape : n.label);
+    for (const g of d.groups) if (!shown.has(g.id)) shown.set(g.id, g.label);
+  } else if (d.kind === 'sequence') {
+    for (const p of d.participants) shown.set(p.id, p.label);
+  }
+  return (id) => shown.get(id)?.replace(/\s+/g, ' ').trim() || id;
+}
+
+/** The caption of a step that has no text of its own. */
+function describe(step: Step, name: (id: string) => string): string {
   switch (step.kind) {
     case 'travel':
-      return `${step.from} → ${step.to}${step.label ? `: ${step.label}` : ''}`;
+      return `${name(step.from)} → ${name(step.to)}${step.label ? `: ${step.label}` : ''}`;
     case 'state':
-      return `${step.nodes.join(', ')} ${step.nodes.length > 1 ? 'are' : 'is'} ${step.state}`;
+      return `${step.nodes.map(name).join(', ')} ${step.nodes.length > 1 ? 'are' : 'is'} ${step.state}`;
     case 'pulse':
-      return `highlight ${step.nodes.join(', ')}`;
+      return `highlight ${step.nodes.map(name).join(', ')}`;
     case 'note':
       return step.text;
     case 'caption':
@@ -85,7 +103,7 @@ function describe(step: Step): string {
     case 'reset':
       return 'reset';
     case 'parallel':
-      return step.steps.map(describe).join(' · ');
+      return step.steps.map((s) => describe(s, name)).join(' · ');
     case 'compare':
       return `compare [${step.i}] and [${step.j}]`;
     case 'swap':
@@ -115,6 +133,7 @@ export function compileTimeline(diagram: Diagram, scenarioIndex = 0): Timeline {
   const travel = scale(diagram.config.travelMs);
   const actions: TimedAction[] = [];
   const steps: TimelineStep[] = [];
+  const name = names(diagram);
 
   if (diagram.kind === 'sequence') {
     const waits = new Map<number, number>();
@@ -147,7 +166,7 @@ export function compileTimeline(diagram: Diagram, scenarioIndex = 0): Timeline {
         }
         longest = Math.max(longest, bt - t);
       }
-      steps.push({ start: t, end: t + longest, label: group.map(({ x }) => `${x.from} → ${x.to}${x.label ? `: ${x.label}` : ''}`).join(' · '), line: m.line });
+      steps.push({ start: t, end: t + longest, label: group.map(({ x }) => `${name(x.from)} → ${name(x.to)}${x.label ? `: ${x.label}` : ''}`).join(' · '), line: m.line });
       t += longest;
     });
     t += waits.get(diagram.messages.length - 1) ?? 0;
@@ -219,7 +238,7 @@ export function compileTimeline(diagram: Diagram, scenarioIndex = 0): Timeline {
   for (const step of scenario.steps) {
     const index = steps.length;
     const dur = schedule(step, t, index);
-    steps.push({ start: t, end: t + dur, label: describe(step), line: step.line });
+    steps.push({ start: t, end: t + dur, label: describe(step, name), line: step.line });
     t += dur;
   }
   return {

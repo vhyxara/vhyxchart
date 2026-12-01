@@ -29,6 +29,10 @@ export const NEON = {
   /** Space between a box and the tip of an arrow, and the arrow head's length. */
   arrowGap: 14,
   arrowLength: 24,
+  /** Line left straight at an end with a head: the gap, the head, and a little line seen behind it. */
+  headLine: 44,
+  /** Least radius of a corner; a bend keeps this far from a box, and this much past \`headLine\` from a head. */
+  tightest: 10,
   /** Lines closer to level than this are made straight where there is room. */
   straighten: 40,
   groupPad: 20,
@@ -130,6 +134,12 @@ interface Bundle {
   hi: number;
   shared?: 'in' | 'out';
   lane: number;
+  /**
+   * Set when a line bending here has a head on the box at this end of the gap:
+   * how much further than the edge of its rank that box's outline lies.
+   */
+  upperHead?: number;
+  lowerHead?: number;
   /** Cross positions of the stubs before and after the bend. */
   from: number[];
   to: number[];
@@ -368,7 +378,7 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     return [portOf(k.upper), ...chain.slice(1, -1).map((d) => vn(d).x), portOf(k.lower)];
   };
   /** Moves a port to `to` if it stays well on its box, in its order, and makes no new small step. */
-  const move = (key: [string, string], node: VNode, to: number): boolean => {
+  const move = (key: [string, string], node: VNode, to: number, fewer = 1): boolean => {
     const from = portOf(key);
     // A single line into a pointed or round shape keeps to the tip.
     const pointed = node.shape === 'diamond' || node.shape === 'circle' || node.shape === 'doublecircle';
@@ -381,13 +391,19 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
       [...chains].filter(([id]) => Object.values(portKey.get(id) ?? {}).some((p) => p[0] === key[0] && p[1] === key[1])).reduce((sum, [id, chain]) => sum + stopsOf(id, chain).filter((x, i, xs) => i > 0 && small(Math.abs(x - xs[i - 1]!))).length, 0);
     const before = steps();
     ports.set(`${key[0]}\u0000${key[1]}`, to);
-    if (steps() < before) return true;
+    if (steps() <= before - fewer) return true;
     ports.set(`${key[0]}\u0000${key[1]}`, from);
     return false;
   };
   for (const [id, chain] of chains) {
     const k = portKey.get(id);
     if (!k) continue;
+    // Running down, the gap between two ranks is too short for two round corners
+    // with a step between them: a short step across one gap is made level instead.
+    if (!horizontal && chain.length === 2 && space.rankGap < NEON.corner * 2 + NEON.headLine) {
+      const [a, b] = stopsOf(id, chain) as [number, number];
+      if (Math.abs(a - b) >= full - 0.5 && Math.abs(a - b) < full * 1.5 && !move(k.lower, vn(chain[1]!), a, 0)) move(k.upper, vn(chain[0]!), b, 0);
+    }
     for (let i = 0; i + 1 < chain.length; i++) {
       const xs = stopsOf(id, chain);
       if (!small(Math.abs(xs[i]! - xs[i + 1]!))) continue;
@@ -419,6 +435,7 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     diagram.edges.filter((e) => e.label).map((e) => [e.id, measure(e.label as string, space.text, 220)]),
   );
   const labelRoom = layers.map(() => 0);
+  const rankSize = layers.map((layer) => Math.max(0, ...layer.map((n) => n.h)));
   for (const e of diagram.edges) {
     const chain = chains.get(e.id);
     const xs = stops.get(e.id);
@@ -435,6 +452,14 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
       const bundle = gap.get(key) ?? { lo: Math.min(a, b), hi: Math.max(a, b), lane: 0, from: [], to: [], ...(inTrunk ? { shared: group.kind } : {}) };
       bundle.from.push(a);
       bundle.to.push(b);
+      // A line drawn against the flow was routed from its last box to its first.
+      const [first, last] = reversed.has(e.id) ? [e.head, e.tail] : [e.tail, e.head];
+      const inset = (id: string, cross: number): number => {
+        const n = vn(id);
+        return (rankSize[n.rank] as number) / 2 - depth(n.shape as NodeShape, cross - n.x, n.w, n.h);
+      };
+      if (i === 0 && first !== 'none') bundle.upperHead = Math.min(bundle.upperHead ?? Infinity, inset(chain[0] as string, xs[0] as number));
+      if (i + 2 === xs.length && last !== 'none') bundle.lowerHead = Math.min(bundle.lowerHead ?? Infinity, inset(chain[chain.length - 1] as string, xs[i + 1] as number));
       bundle.lo = Math.min(bundle.lo, a, b);
       bundle.hi = Math.max(bundle.hi, a, b);
       gap.set(key, bundle);
@@ -449,6 +474,51 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     }
   }
   const lanes = gaps.map((gap) => assignLanes([...gap.values()]));
+  /** How far a bend must stay from the two edges of its gap: with `radius` of corner beside a head. */
+  const clearOf = (b: Bundle, radius: number): [number, number] => {
+    const side = (head: number | undefined): number => (head === undefined ? NEON.tightest : NEON.headLine + radius - head);
+    return [side(b.upperHead), side(b.lowerHead)];
+  };
+  /** The room for bends in gap `r` of this size: it starts after the frames that end there and stops before those that start. */
+  const bendRoom = (r: number, b: Bundle, size: number, radius: number): [number, number] => {
+    const [upper, lower] = clearOf(b, radius);
+    const from = room.ends[r] as number;
+    return [Math.max(0, upper - from), size - from - (room.starts[r] as number) - Math.max(0, lower - (room.starts[r] as number))];
+  };
+  /**
+   * Where each bend of a gap goes, measured from where the room for bends starts.
+   * Each stays clear of every head: with a full corner where the gap allows, a
+   * tight one where it must. `needs` is set when two bends cannot be kept apart.
+   */
+  const bendsIn = (r: number, size: number): { at: Map<Bundle, number>; needs?: number } => {
+    const bundles = [...(gaps[r] as Map<string, Bundle>).values()];
+    const count = lanes[r] as number;
+    const length = size - (room.ends[r] as number) - (room.starts[r] as number);
+    const onlyOut = bundles.every((x) => x.shared === 'out');
+    const single = (labelRoom[r] as number) > 0 ? 0.5 : onlyOut ? NEON.fanOutBend : NEON.fanInBend;
+    const wish = (b: Bundle): number => (count <= 1 ? single : 0.28 + (0.36 * b.lane) / (count - 1)) * length;
+    const at = new Map(
+      bundles.map((b) => {
+        let [least, most] = bendRoom(r, b, size, NEON.corner);
+        if (least > most) {
+          const [low, high] = bendRoom(r, b, size, NEON.tightest);
+          least = most = Math.max(low, Math.min(high, (least + most) / 2));
+        }
+        return [b, Math.max(least, Math.min(most, wish(b)))];
+      }),
+    );
+    // Bends that cross the same ground must not be drawn on each other.
+    const clash = bundles.some((a) => bundles.some((b) => a.lane < b.lane && Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo) > 6 && Math.abs((at.get(a) as number) - (at.get(b) as number)) < 8));
+    if (!clash) return { at };
+    // Spread them, in their order, over the room they all allow.
+    const rooms = bundles.map((b) => bendRoom(r, b, size, NEON.tightest));
+    const low = Math.max(...rooms.map((x) => x[0]));
+    const high = Math.min(...rooms.map((x) => x[1]));
+    const apart = (count - 1) * 14;
+    if (high - low < apart) return { at, needs: size + apart - (high - low) };
+    for (const b of bundles) at.set(b, low + ((high - low) * b.lane) / (count - 1));
+    return { at };
+  };
   const gapSize = gaps.map((gap, r) => {
     const shared = new Set([...gap.values()].map((b) => b.shared));
     const bend = shared.has('in') ? space.fanInGap : shared.has('out') ? space.fanOutGap : space.rankGap;
@@ -456,11 +526,17 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     const size = Math.max(bend, laneRoom, labelRoom[r] as number);
     // Frames that end or start here need their room, and the bends need theirs between them.
     const frameEdges = (room.ends[r] as number) + (room.starts[r] as number);
-    return frameEdges > 0 ? Math.max(size, frameEdges + laneRoom) : size;
+    // Every bend here must have a place clear of the heads, outside the room of the frames.
+    const bends = [...gap.values()].map((b) => {
+      const [upper, lower] = clearOf(b, NEON.tightest);
+      return Math.max(upper, room.ends[r] as number) + Math.max(lower, room.starts[r] as number);
+    });
+    const enough = Math.max(frameEdges > 0 ? Math.max(size, frameEdges + laneRoom) : size, ...bends);
+    return bendsIn(r, enough).needs ?? enough;
   });
+  const bends = gapSize.map((size, r) => bendsIn(r, size).at);
 
   // ── Positions along ranks ────────────────────────────────
-  const rankSize = layers.map((layer) => Math.max(0, ...layer.map((n) => n.h)));
   const rankStart: number[] = [];
   let total = 0;
   layers.forEach((_, r) => {
@@ -468,19 +544,8 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
     total += (rankSize[r] as number) + (r + 1 < layers.length ? (gapSize[r] as number) : 0);
   });
   const middle = (r: number): number => (rankStart[r] as number) + (rankSize[r] as number) / 2;
-  const bendAt = (r: number, b: Bundle): number => {
-    const count = lanes[r] as number;
-    const labelled = (labelRoom[r] as number) > 0;
-    const onlyOut = [...(gaps[r] as Map<string, Bundle>).values()].every((x) => x.shared === 'out');
-    const single = labelled ? 0.5 : onlyOut ? NEON.fanOutBend : NEON.fanInBend;
-    const at = count <= 1 ? single : 0.28 + (0.36 * b.lane) / (count - 1);
-    // Bends keep out of the room of frames that end or start here, and so out of every title strip.
-    const from = room.ends[r] as number;
-    const length = (gapSize[r] as number) - from - (room.starts[r] as number);
-    // A single bend in a short gap stays far enough from the arrow head for its corner to be round.
-    const within = count <= 1 ? Math.min(at * length, Math.max(length / 3, length - NEON.arrowGap - NEON.arrowLength - NEON.corner)) : at * length;
-    return (rankStart[r] as number) + (rankSize[r] as number) + from + within;
-  };
+  // Bends keep out of the room of frames that end or start in their gap, and so out of every title strip.
+  const bendAt = (r: number, b: Bundle): number => (rankStart[r] as number) + (rankSize[r] as number) + (room.ends[r] as number) + (bends[r]!.get(b) as number);
 
   const toXY = (cross: number, rank: number): Point => {
     const rr = flip ? total - rank : rank;
@@ -546,7 +611,7 @@ function attempt(diagram: FlowDiagram, input: NeonInput, titleRoom: ReadonlySet<
       pts.push([cross, endV]);
       const xy = pts.map(([c, r]) => toXY(c, r));
       if (reversed.has(e.id)) xy.reverse();
-      const reserve = (head: FlowEdge['head']): number => (head === 'none' ? 0 : NEON.arrowGap + NEON.arrowLength + 2);
+      const reserve = (head: FlowEdge['head']): number => (head === 'none' ? 0 : NEON.headLine);
       const corners = sharp.map(([c, r]) => toXY(c, r));
       const isSquare = (p: Point): boolean => corners.some((q) => Math.abs(p.x - q.x) < 0.01 && Math.abs(p.y - q.y) < 0.01);
       route = roundedRoute(xy, NEON.corner, reserve(e.tail), reserve(e.head), isSquare);

@@ -12,6 +12,17 @@ scenario two
   b is error`;
 
 describe('player (DOM)', () => {
+  it('shows box names, not ids, in the caption as the story plays', () => {
+    const host = document.createElement('div');
+    const p = createPlayer(host, 'flowchart LR\n  x1[Web app] --> x2[Auth service]\nscenario one\n  x1 -> x2 : log in\n  x2 is done', { autoplay: false });
+    const caption = (): string => host.querySelector('.vc-caption')!.textContent!;
+    p.step(1);
+    expect(caption()).toBe('Web app → Auth service: log in');
+    p.step(1);
+    expect(caption()).toBe('Auth service is done');
+    p.destroy();
+  });
+
   it('mounts an SVG, controls and caption', () => {
     const host = document.createElement('div');
     document.body.append(host);
