@@ -108,7 +108,7 @@ function resetTimes(tl: Timeline): number[] {
   return tl.actions.filter((a) => a.action.kind === 'reset').map((a) => a.start);
 }
 
-function flowParts(diagram: Diagram, l: FlowLayout, tl: Timeline, anim: Anim): { hooks: RenderHooks; extra: string } {
+function flowParts(diagram: Diagram, l: FlowLayout, tl: Timeline, anim: Anim, classic: boolean): { hooks: RenderHooks; extra: string } {
   const resets = resetTimes(tl);
   const end = tl.duration;
   // Node state overlays
@@ -146,7 +146,7 @@ function flowParts(diagram: Diagram, l: FlowLayout, tl: Timeline, anim: Anim): {
       const changes = edgeChanges.get(id);
       const e = l.edges.find((x) => x.id === id);
       if (!changes || !e) return '';
-      return `<path d="${e.path}" style="fill:none;stroke:var(--vc-blue);stroke-width:2.2" opacity="0">${anim.discrete('opacity', '0', changes)}</path>`;
+      return `<path d="${e.path}" style="fill:none;stroke:${classic ? 'var(--vc-blue)' : 'var(--vc-active)'};stroke-width:2.2" opacity="0">${anim.discrete('opacity', '0', changes)}</path>`;
     },
   };
 
@@ -341,7 +341,7 @@ export function renderAnimatedSvg(diagram: Diagram, options: AnimatedSvgOptions 
     l.kind === 'flow' && l.look === 'neon'
       ? neonParts(diagram, l, tl, { total: anim.total, loop: anim.loop })
       : l.kind === 'flow'
-      ? flowParts(diagram, l, tl, anim)
+      ? flowParts(diagram, l, tl, anim, (options.theme ?? diagram.config.theme) === 'light')
       : l.kind === 'sequence'
         ? sequenceParts(l, tl, anim)
         : arrayParts(diagram, l, tl, anim);

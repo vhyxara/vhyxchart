@@ -30,7 +30,7 @@ export function classicLookCss(d: FlowDiagram, id: string): string {
 }
 
 /** Children of a node group that has look settings. `overlay` goes between shape and content. */
-export function classicLookNode(n: LaidOutNode, overlay: string): string {
+export function classicLookNode(n: LaidOutNode, overlay: string, classic = false): string {
   const look = n.node.look ?? {};
   const size = look.size ?? 'normal';
   const accent = look.accent ? colours(look.accent)[0] : 'var(--vc-node-text)';
@@ -43,9 +43,9 @@ export function classicLookNode(n: LaidOutNode, overlay: string): string {
   out += textBlock(n.lines, text.x, text.y, spec.line).replace('<text', `<text style="font-size:${spec.font}px;text-anchor:${text.anchor}"`);
   if (box?.badge && look.badge) {
     const { x, y, size: s } = box.badge;
-    const fill = look.accent ? accent : 'var(--vc-blue)';
+    const fill = look.accent ? accent : classic ? 'var(--vc-blue)' : 'var(--vc-badge)';
     out += `<rect class="vc-badge" x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="${s / 4}" style="fill:${fill}"/>`;
-    out += iconMarkup(look.badge, x - s * 0.36, y - s * 0.36, s * 0.72, '#ffffff', 2);
+    out += iconMarkup(look.badge, x - s * 0.36, y - s * 0.36, s * 0.72, look.accent || classic ? '#ffffff' : 'var(--vc-badge-text)', 2);
   }
   return out;
 }
