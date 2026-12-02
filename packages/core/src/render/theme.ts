@@ -27,25 +27,36 @@ const CLASSIC_DARK = `
   --vc-token:#60a5fa;--vc-cell-fill:#111827;`;
 
 
-/** "Active" is its own colour, so it can be white in the black and white look while `--vc-blue` stays blue. */
-const ACTIVE_LIGHT = `
-  --vc-active:#3b82f6;--vc-active-soft:rgba(59,130,246,.12);--vc-active-glow:rgba(59,130,246,.55);--vc-visited:#3b82f6;
-  --vc-on-active:#ffffff;--vc-badge:#3b82f6;--vc-badge-text:#ffffff;`;
+/**
+ * The black and white look, light: white page and boxes, near-black text and "active", gray lines and thin gray
+ * borders. Green, yellow and orange are deepened so they keep 3 : 1 on white; the dark block sets them back.
+ */
+const LIGHT = `
+--vc-bg:#fff;--vc-fg:#0a0a0a;--vc-muted:#5c5c5c;--vc-subtle:#8a8a8a;
+--vc-node-fill:#fff;--vc-node-stroke:#c4c4c4;--vc-node-text:#0a0a0a;
+--vc-edge:#8a8a8a;--vc-edge-label-bg:#fff;
+--vc-group-fill:rgba(0,0,0,.03);--vc-group-stroke:#c4c4c4;--vc-group-text:#5c5c5c;
+--vc-note-fill:#fefce8;--vc-note-stroke:#eab308;--vc-note-text:#713f12;
+--vc-blue:#3b82f6;--vc-green:#16a34a;--vc-yellow:#bf8700;--vc-red:#ef4444;--vc-purple:#a855f7;--vc-gray:#6b7280;--vc-orange:#ea580c;
+--vc-blue-soft:rgba(59,130,246,.12);--vc-green-soft:rgba(34,197,94,.14);--vc-yellow-soft:rgba(234,179,8,.16);
+--vc-red-soft:rgba(239,68,68,.14);--vc-purple-soft:rgba(168,85,247,.14);--vc-gray-soft:rgba(107,114,128,.12);
+--vc-token:#0a0a0a;--vc-cell-fill:#fff;
+--vc-active:#0a0a0a;--vc-active-soft:rgba(0,0,0,.06);--vc-active-glow:rgba(0,0,0,.25);
+--vc-on-active:#fff;`;
 
-const LIGHT = CLASSIC_LIGHT + ACTIVE_LIGHT;
-
-/** The black and white look: near-black, quiet boxes, white for "active". Measured from the design picture. */
+/** The black and white look, dark: near-black, quiet boxes, white for "active". Measured from the design picture. */
 const DARK = `
-  --vc-bg:#0a0a0a;--vc-fg:#f9fafb;--vc-muted:#969696;--vc-subtle:#666666;
-  --vc-node-fill:#111111;--vc-node-stroke:#3a3a3a;--vc-node-text:#f9fafb;
-  --vc-edge:#666666;--vc-edge-label-bg:#0a0a0a;
-  --vc-group-fill:rgba(255,255,255,.04);--vc-group-stroke:#3a3a3a;--vc-group-text:#969696;
-  --vc-note-fill:#422006;--vc-note-stroke:#eab308;--vc-note-text:#fef9c3;
-  --vc-blue-soft:rgba(59,130,246,.22);--vc-green-soft:rgba(34,197,94,.2);--vc-yellow-soft:rgba(234,179,8,.2);
-  --vc-red-soft:rgba(239,68,68,.22);--vc-purple-soft:rgba(168,85,247,.22);--vc-gray-soft:rgba(107,114,128,.25);
-  --vc-token:#ffffff;--vc-cell-fill:#111111;
-  --vc-active:#ffffff;--vc-active-soft:rgba(255,255,255,.12);--vc-active-glow:rgba(255,255,255,.4);--vc-visited:#b3b3b3;
-  --vc-on-active:#0a0a0a;--vc-badge:#e5e5e5;--vc-badge-text:#0a0a0a;`;
+--vc-bg:#0a0a0a;--vc-fg:#f9fafb;--vc-muted:#969696;--vc-subtle:#666;
+--vc-node-fill:#111;--vc-node-stroke:#3a3a3a;--vc-node-text:#f9fafb;
+--vc-edge:#666;--vc-edge-label-bg:#0a0a0a;
+--vc-group-fill:rgba(255,255,255,.04);--vc-group-stroke:#3a3a3a;--vc-group-text:#969696;
+--vc-note-fill:#422006;--vc-note-stroke:#eab308;--vc-note-text:#fef9c3;
+--vc-blue-soft:rgba(59,130,246,.22);--vc-green-soft:rgba(34,197,94,.2);--vc-yellow-soft:rgba(234,179,8,.2);
+--vc-red-soft:rgba(239,68,68,.22);--vc-purple-soft:rgba(168,85,247,.22);--vc-gray-soft:rgba(107,114,128,.25);
+--vc-token:#fff;--vc-cell-fill:#111;
+--vc-active:#fff;--vc-active-soft:rgba(255,255,255,.12);--vc-active-glow:rgba(255,255,255,.4);
+--vc-on-active:#0a0a0a;
+--vc-green:#22c55e;--vc-yellow:#eab308;--vc-orange:#f97316;`;
 
 /** Built-in semantic classes usable as `A:::success` or `class A danger`. */
 export const BUILTIN_CLASSES: Readonly<Record<string, { stroke: string; fill: string }>> = {
@@ -73,15 +84,14 @@ export const STATE_COLORS: Readonly<Record<string, { stroke: string; fill: strin
 
 /**
  * Base stylesheet shared by every diagram (safe to include many times).
- * `classic` is the earlier stylesheet, text for text: neon and the explicit
- * light theme keep it until the light theme gets its own look.
+ * `classic` is the earlier stylesheet, text for text, which only neon draws with.
  */
 export function baseCss(classic = false): string {
   const blue = 'var(--vc-blue)';
   const act = classic ? blue : 'var(--vc-active)';
   const actSoft = classic ? 'var(--vc-blue-soft)' : 'var(--vc-active-soft)';
   const glow = classic ? 'rgba(59,130,246,.55)' : 'var(--vc-active-glow)';
-  const visited = classic ? blue : 'var(--vc-visited)';
+  const visited = classic ? blue : act;
   const onActive = classic ? '#fff' : 'var(--vc-on-active)';
   const LIGHT_ = classic ? CLASSIC_LIGHT : LIGHT;
   const DARK_ = classic ? CLASSIC_DARK : DARK;

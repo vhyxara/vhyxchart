@@ -5,14 +5,14 @@ import { CLASSIC_SIZES, isBoxShape, lookBox } from '../layout/look-box.js';
 import { iconMarkup } from '../look.js';
 import { esc, shapeMarkup, textBlock } from './svg.js';
 
-/** Theme colours of the named accents; orange has no theme variable. */
+/** Theme colours of the named accents. */
 const ACCENTS: ReadonlyMap<string, readonly [string, string]> = new Map([
   ['blue', ['var(--vc-blue)', 'var(--vc-blue-soft)']],
   ['green', ['var(--vc-green)', 'var(--vc-green-soft)']],
   ['red', ['var(--vc-red)', 'var(--vc-red-soft)']],
   ['purple', ['var(--vc-purple)', 'var(--vc-purple-soft)']],
   ['gray', ['var(--vc-gray)', 'var(--vc-gray-soft)']],
-  ['orange', ['#f97316', 'rgba(249,115,22,.16)']],
+  ['orange', ['var(--vc-orange)', 'rgba(249,115,22,.16)']],
 ]);
 
 function colours(accent: string): readonly [string, string] {
@@ -30,7 +30,7 @@ export function classicLookCss(d: FlowDiagram, id: string): string {
 }
 
 /** Children of a node group that has look settings. `overlay` goes between shape and content. */
-export function classicLookNode(n: LaidOutNode, overlay: string, classic = false): string {
+export function classicLookNode(n: LaidOutNode, overlay: string): string {
   const look = n.node.look ?? {};
   const size = look.size ?? 'normal';
   const accent = look.accent ? colours(look.accent)[0] : 'var(--vc-node-text)';
@@ -43,9 +43,9 @@ export function classicLookNode(n: LaidOutNode, overlay: string, classic = false
   out += textBlock(n.lines, text.x, text.y, spec.line).replace('<text', `<text style="font-size:${spec.font}px;text-anchor:${text.anchor}"`);
   if (box?.badge && look.badge) {
     const { x, y, size: s } = box.badge;
-    const fill = look.accent ? accent : classic ? 'var(--vc-blue)' : 'var(--vc-badge)';
+    const fill = look.accent ? accent : 'var(--vc-active)';
     out += `<rect class="vc-badge" x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="${s / 4}" style="fill:${fill}"/>`;
-    out += iconMarkup(look.badge, x - s * 0.36, y - s * 0.36, s * 0.72, look.accent || classic ? '#ffffff' : 'var(--vc-badge-text)', 2);
+    out += iconMarkup(look.badge, x - s * 0.36, y - s * 0.36, s * 0.72, look.accent ? '#ffffff' : 'var(--vc-on-active)', 2);
   }
   return out;
 }

@@ -172,7 +172,7 @@ export function bottomBand(d: Diagram): number {
 
 // ── Flow ─────────────────────────────────────────────────
 
-function renderFlowStructure(d: FlowDiagram, l: FlowLayout, id: string, frame?: Frame, hooks?: RenderHooks, classic = false): string {
+function renderFlowStructure(d: FlowDiagram, l: FlowLayout, id: string, frame?: Frame, hooks?: RenderHooks): string {
   let out = '';
   out += '<g class="vc-groups">';
   for (const g of l.groups) {
@@ -202,7 +202,7 @@ function renderFlowStructure(d: FlowDiagram, l: FlowLayout, id: string, frame?: 
     const scale = pulse > 0 ? ` scale(${n2(1 + pulse * 0.06)})` : '';
     out += `<g class="vc-node${classes}" data-vc-node="${esc(n.id)}"${state && state !== 'idle' ? ` data-state="${state}"` : ''} transform="translate(${n2(n.x)},${n2(n.y)})${scale}">`;
     if (n.node.look) {
-      out += classicLookNode(n, hooks?.node?.(n.id) ?? '', classic);
+      out += classicLookNode(n, hooks?.node?.(n.id) ?? '');
     } else {
       out += shapeMarkup(n);
       out += hooks?.node?.(n.id) ?? '';
@@ -432,8 +432,6 @@ export function renderSvg(diagram: Diagram, l: Layout, options: RenderOptions = 
   // Diagrams with look settings differ in ways a short prefix misses, so hash all of them.
   const id = options.id ?? hashId(look ? JSON.stringify([diagram, l]) : JSON.stringify(l).slice(0, 4000) + diagram.kind);
   const theme = neon ? 'dark' : (options.theme ?? diagram.config.theme);
-  // Neon and the explicit light theme keep the earlier colours; the black and white look is for dark and auto.
-  const classic = neon || theme === 'light';
   const height = viewHeight(diagram, l);
   const ambient = !neon && (options.ambient ?? (diagram.kind === 'flow' && diagram.scenarios.length === 0 && diagram.config.ambient));
   const title = diagram.config.title;
@@ -446,7 +444,7 @@ export function renderSvg(diagram: Diagram, l: Layout, options: RenderOptions = 
   let out = `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" data-vc-id="${id}" data-vc-theme="${theme}" viewBox="${x0} ${y0} ${n2(fullW)} ${n2(fullH)}" width="${n2(fullW)}" height="${n2(fullH)}" role="img" aria-label="${esc(title ?? `${diagram.kind} diagram`)}">`;
   if (title) out += `<title>${esc(title)}</title>`;
   if (options.includeStyle !== false) {
-    let css = baseCss(classic);
+    let css = baseCss(neon);
     if (diagram.kind === 'flow') {
       // Accent rules come first, so explicit `classDef` / `style` colours still win.
       if (look && !neon) css += classicLookCss(diagram, id);
@@ -459,7 +457,7 @@ export function renderSvg(diagram: Diagram, l: Layout, options: RenderOptions = 
   if (neon || options.background !== false) out += `<rect class="vc-bg" x="${x0}" y="${y0}" width="${n2(fullW)}" height="${n2(fullH)}" rx="0"/>`;
   if (title) out += `<text class="vc-title" x="${n2(l.width / 2)}" y="${neon ? 52 : 24}">${esc(title)}</text>`;
   if (neon && l.kind === 'flow' && diagram.kind === 'flow') out += renderNeonStructure(diagram, l, id, height, options.frame, options.hooks);
-  else if (l.kind === 'flow' && diagram.kind === 'flow') out += renderFlowStructure(diagram, l, id, options.frame, options.hooks, classic);
+  else if (l.kind === 'flow' && diagram.kind === 'flow') out += renderFlowStructure(diagram, l, id, options.frame, options.hooks);
   else if (l.kind === 'sequence' && diagram.kind === 'sequence') out += renderSequenceStructure(l, id, diagram.autonumber, options.frame, options.hooks);
   else if (l.kind === 'array') out += renderArrayStructure(l, options.frame, options.hooks);
   const dynamic = options.frame

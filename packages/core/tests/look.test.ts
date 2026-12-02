@@ -118,7 +118,7 @@ describe('look settings', () => {
     const plain = render('flowchart\n a[A] --> b').svg;
     const styled = render('flowchart\n a[A] --> b\n style a icon:bot,badge:code,size:main,accent:orange').svg;
     expect(parseXml(styled).querySelectorAll('.vc-icon')).toHaveLength(2);
-    expect(styled).toContain('stroke:#f97316');
+    expect(styled).toContain('stroke:var(--vc-orange)');
     expect(styled).not.toContain('vc-neon');
     for (const marker of ['vc-icon', 'vc-neon', 'vc-nx', '<filter', '<pattern']) expect(plain).not.toContain(marker);
   });
