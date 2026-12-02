@@ -47,7 +47,7 @@ export function lookHint(key: LookKey): string {
 }
 
 /** The accent a built-in class stands for on the neon canvas, so its meaning is not lost. */
-const CLASS_ACCENTS: ReadonlyMap<string, string> = new Map([
+export const CLASS_ACCENTS: ReadonlyMap<string, string> = new Map([
   ['success', 'green'],
   ['done', 'green'],
   ['info', 'blue'],
