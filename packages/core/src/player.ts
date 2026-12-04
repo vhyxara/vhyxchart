@@ -571,6 +571,8 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
         if (path) {
           // A line's head is a drawing of its own: earlier lines take the grey one.
           setAttr(path, 'marker-end', path.getAttribute('marker-end')!.replace(/(-g)?\)$/, past ? '-g)' : ')'));
+          // Only a solid line is drawn in; a dotted one has its dashes and their offset from the drawing.
+          if (el.getAttribute('data-stroke') !== 'solid') continue;
           const drawing = p !== undefined && p < 1;
           setAttr(path, 'stroke-dasharray', drawing ? '1' : null);
           setAttr(path, 'stroke-dashoffset', drawing ? String(1 - p) : null);

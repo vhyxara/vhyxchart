@@ -308,11 +308,14 @@ function renderSequenceStructure(l: SequenceLayout, id: string, autonumber: bool
     const progress = frame ? frame.messages[m.index] : 1;
     const past = frame?.earlier?.[m.index];
     const state = progress === undefined ? 'pending' : progress < 1 ? 'sending' : 'sent';
-    const dash = progress !== undefined && progress < 1 ? ` stroke-dasharray="1" stroke-dashoffset="${n2(1 - progress)}"` : '';
+    // Only a solid line is measured as 1 long, to be drawn in. A dotted one keeps its own length, and its dashes end on the head.
+    const solid = m.message.stroke === 'solid';
+    const ruler = solid ? '' : ` stroke-dashoffset="${n2(m.self ? -93 : 7 - Math.abs(m.x2 - m.x1))}"`;
+    const dash = solid && progress !== undefined && progress < 1 ? ` stroke-dasharray="1" stroke-dashoffset="${n2(1 - progress)}"` : '';
     const hook = hooks?.message?.(m.index) ?? {};
     out += `<g class="vc-msg" data-vc-msg="${m.index}" data-stroke="${m.message.stroke}" data-state="${state}"${past ? ' data-past=""' : ''}>`;
-    out += `<path class="vc-msg-path" d="${m.path}" pathLength="1"${dash}${hook.pathAttrs ?? ''} marker-end="url(#${marker}${past ? '-g' : ''})">${hook.pathChildren ?? ''}${hook.past?.[0] ?? ''}</path>`;
-    if (hook.past) out += `<path class="vc-msg-path vc-past" d="${m.path}" marker-end="url(#${marker}-g)" opacity="0">${hook.past[1]}</path>`;
+    out += `<path class="vc-msg-path" d="${m.path}"${solid ? ' pathLength="1"' : ruler}${dash}${hook.pathAttrs ?? ''} marker-end="url(#${marker}${past ? '-g' : ''})">${hook.pathChildren ?? ''}${hook.past?.[0] ?? ''}</path>`;
+    if (hook.past) out += `<path class="vc-msg-path vc-past" d="${m.path}"${ruler} marker-end="url(#${marker}-g)" opacity="0">${hook.past[1]}</path>`;
     if (m.labelLines.length > 0) {
       const top = m.labelY - (m.labelLines.length - 1) * 16;
       out += `<text class="vc-msg-label">${m.labelLines.map((line, i) => `<tspan x="${n2(m.labelX)}" y="${n2(top + i * 16)}"${m.self ? ' text-anchor="start"' : ''}>${esc(line)}</tspan>`).join('')}</text>`;
