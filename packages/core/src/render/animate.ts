@@ -202,9 +202,12 @@ function sequenceParts(l: SequenceLayout, tl: Timeline, anim: Anim): { hooks: Re
       const a = msgTimes.get(i);
       const m = l.messages[i];
       if (!a || !m) return {};
-      const fade = anim.discrete('opacity', '0.14', [[a.start, '1']]);
+      const fade = anim.discrete('opacity', '0.3', [[a.start, '1']]);
+      // From the next step on, a grey copy of the line, head and all, stands where the line was.
+      const next = tl.steps[a.step + 1]?.start;
+      const past: [string, string] | undefined = next === undefined ? undefined : [anim.discrete('opacity', '1', [[next, '0']]), anim.discrete('opacity', '0', [[next, '1']])];
       const draw = m.message.stroke === 'solid' ? { pathAttrs: ' stroke-dasharray="1"', pathChildren: anim.ramp('stroke-dashoffset', '1', '0', a.start, a.end) } : {};
-      return { inner: fade, ...draw };
+      return { inner: fade, ...draw, ...(past ? { past } : {}) };
     },
     reveal: (id) => {
       const t = revealTimes.get(id);

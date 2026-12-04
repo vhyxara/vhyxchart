@@ -283,6 +283,8 @@ export interface Frame {
   edgeGlow?: Record<string, number>;
   /** Sequence: message index → draw progress (0..1). Missing = not yet sent. */
   messages: Record<number, number>;
+  /** Sequence: messages of steps before the latest one that has started. The others that have started are current. */
+  earlier?: Record<number, true>;
   revealed: Record<string, true>;
   array?: {
     items: ArrayItem[];
@@ -333,6 +335,8 @@ export function frameAt(timeline: Timeline, t: number): Frame {
     frame.array = { items: [], marks: {}, compare: null, pointers: {} };
   }
   const notes = new Map<string, { target?: string; text: string; start: number }>();
+  /** Sequence: the messages that have started, each with its step; steps come in order. */
+  const sent: Array<[number, number]> = [];
 
   for (const a of timeline.actions) {
     // An action starting exactly at t belongs to the next step (except at 0),
@@ -382,6 +386,7 @@ export function frameAt(timeline: Timeline, t: number): Frame {
         break;
       case 'message':
         frame.messages[act.index] = easeInOut(p);
+        sent.push([act.index, a.step]);
         break;
       case 'reveal':
         frame.revealed[act.id] = true;
@@ -428,6 +433,8 @@ export function frameAt(timeline: Timeline, t: number): Frame {
         break;
     }
   }
+  const latest = sent[sent.length - 1]?.[1];
+  for (const [index, step] of sent) if (step < latest!) (frame.earlier ??= {})[index] = true;
   for (const n of notes.values()) {
     frame.notes.push({ ...(n.target ? { target: n.target } : {}), text: n.text, opacity: clamp01((t - n.start) / 250) });
   }

@@ -111,6 +111,9 @@ export function baseCss(classic = false): string {
   const builtins = Object.entries(BUILTIN_CLASSES)
     .map(([name, c]) => `.vc .vc-c-${name}>.vc-shape{stroke:${c.stroke};fill:${c.fill}}`)
     .join('');
+  // A sequence story's earlier messages, line and head.
+  const past =
+    '.vc .vc-msg[data-past] .vc-msg-path,.vc .vc-msg-path.vc-past{stroke:var(--vc-muted)}.vc .vc-msg-marker.vc-past{fill:var(--vc-muted)}.vc .vc-msg-marker-open.vc-past{stroke:var(--vc-muted)}';
   const css = `
 .vc{${LIGHT_}font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;}
 .vc${classic ? '' : ':where(:not(.vc-neon))'}[data-vc-theme="dark"]{${DARK_}}
@@ -153,7 +156,7 @@ export function baseCss(classic = false): string {
 .vc .vc-msg-path{fill:none;stroke:var(--vc-fg);stroke-width:1.5}
 .vc .vc-msg[data-stroke="dotted"] .vc-msg-path{stroke-dasharray:5 4}
 .vc .vc-msg{transition:opacity .3s ease}
-.vc .vc-msg[data-state="pending"]{opacity:.14}
+.vc .vc-msg[data-state="pending"]{opacity:${classic ? '.14' : '.3'}}
 .vc .vc-msg[data-state="sending"] .vc-msg-path{stroke:${act}}
 .vc .vc-msg-marker{fill:var(--vc-fg)}
 .vc .vc-msg-marker-open{fill:none;stroke:var(--vc-fg);stroke-width:1.4}
@@ -175,6 +178,6 @@ export function baseCss(classic = false): string {
 .vc.vc-ambient .vc-edge[data-stroke="thick"] .vc-edge-path{stroke-dasharray:9 6}
 @keyframes vc-flow{to{stroke-dashoffset:-22}}
 @media (prefers-reduced-motion:reduce){.vc.vc-ambient .vc-edge-path{animation:none}.vc *{transition:none!important}}
-${builtins}${states}`.replace(/\n/g, '');
+${builtins}${states}${classic ? '' : past}`.replace(/\n/g, '');
   return classic ? css.replace(/\.vc(?![\w-])/g, '.vc.vc-neon') : css;
 }

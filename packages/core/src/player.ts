@@ -565,8 +565,12 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
       for (const [i, el] of msgEls) {
         const p = frame.messages[i];
         setAttr(el, 'data-state', p === undefined ? 'pending' : p < 1 ? 'sending' : 'sent');
+        const past = frame.earlier?.[i];
+        setAttr(el, 'data-past', past ? '' : null);
         const path = el.querySelector('.vc-msg-path');
         if (path) {
+          // A line's head is a drawing of its own: earlier lines take the grey one.
+          setAttr(path, 'marker-end', path.getAttribute('marker-end')!.replace(/(-g)?\)$/, past ? '-g)' : ')'));
           const drawing = p !== undefined && p < 1;
           setAttr(path, 'stroke-dasharray', drawing ? '1' : null);
           setAttr(path, 'stroke-dashoffset', drawing ? String(1 - p) : null);

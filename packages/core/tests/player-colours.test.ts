@@ -51,4 +51,20 @@ describe('player colours', () => {
     // The track outlines add no strength: a rule of the host page's own for the track still wins.
     expect(rule('{outline:1px solid var(--vc-muted)}')).toBe(':where(.vc-player:not([data-vc-neon])) .vc-toggle-track,:where(.vc-player:not([data-vc-neon])) .vc-progress-track{outline:1px solid var(--vc-muted)}');
   });
+
+  it('moves the grey of a sequence story with the playing', () => {
+    const state = (): string[] => [...document.querySelectorAll('.vc-msg')].map((g) => `${g.getAttribute('data-state')}${g.hasAttribute('data-past') ? ' earlier' : ''} ${/-g\)$/.test(g.querySelector('path')!.getAttribute('marker-end')!) ? 'grey head' : 'head'}`);
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    const p = createPlayer(host, 'sequenceDiagram\n  A->>B: one\n  B-->>A: two\n  A->>B: three', { autoplay: false });
+    p.step(1);
+    expect(state()).toEqual(['sent head', 'pending head', 'pending head']);
+    p.step(1);
+    expect(state()).toEqual(['sent earlier grey head', 'sent head', 'pending head']);
+    p.step(-1);
+    expect(state()).toEqual(['sent head', 'pending head', 'pending head']);
+    p.seek(p.timeline.duration);
+    expect(state()).toEqual(['sent earlier grey head', 'sent earlier grey head', 'sent head']);
+  });
 });
+

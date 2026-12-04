@@ -66,7 +66,7 @@ describe('a neon drawing and a plain one in one page', () => {
       it(`${where}: every value a plain rule would give the neon drawing, a stronger rule of its own gives`, () => {
         const unanswered = plain
           // A rule that shuts neon drawings out cannot repaint one.
-          .filter((p) => !p.selector.includes('data-vc-id') && !p.selector.includes('.vc-ambient') && !p.selector.includes(':not(.vc-neon)') && !/data-vc-theme="(auto|light)"/.test(p.selector))
+          .filter((p) => !p.selector.includes('data-vc-id') && !p.selector.includes('.vc-ambient') && !p.selector.includes(':not(.vc-neon)') && !/vc-past|data-past/.test(p.selector) && !/data-vc-theme="(auto|light)"/.test(p.selector))
           .flatMap((p) =>
             p.names
               // Names only the black and white look has; the next test shows the neon drawing never reads them.

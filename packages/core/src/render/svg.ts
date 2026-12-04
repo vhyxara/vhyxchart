@@ -38,8 +38,8 @@ export interface RenderHooks {
   node?: (id: string) => string;
   /** Appended inside an edge group. */
   edge?: (id: string) => string;
-  /** Children appended to a message group, and attributes for its path. */
-  message?: (index: number) => { inner?: string; pathAttrs?: string; pathChildren?: string };
+  /** Children appended to a message group, and attributes for its path. `past`: animations that swap the path for its grey copy. */
+  message?: (index: number) => { inner?: string; pathAttrs?: string; pathChildren?: string; past?: [string, string] };
   /** Appended inside a revealable element (sequence note/frame). */
   reveal?: (id: string) => string;
   /** Inserted after an array cell rect. */
@@ -155,8 +155,9 @@ function flowScopedCss(d: FlowDiagram, scope: string): string {
   return css;
 }
 
-function markers(id: string): string {
-  return `<defs>
+/** The arrow heads. `grey`: also those of a sequence story's earlier messages, their ids ending `-g`. */
+function markers(id: string, grey: boolean): string {
+  const all = `<defs>
 <marker id="${id}-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="vc-marker" d="M0,0L10,5L0,10z"/></marker>
 <marker id="${id}-circle" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><circle class="vc-marker" cx="5" cy="5" r="4"/></marker>
 <marker id="${id}-cross" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="vc-marker-open" d="M1,1L9,9M9,1L1,9"/></marker>
@@ -165,6 +166,9 @@ function markers(id: string): string {
 <marker id="${id}-msg-cross" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="vc-msg-marker-open" d="M1,1L9,9M9,1L1,9"/></marker>
 <marker id="${id}-msg-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="vc-msg-marker-open" d="M0,0L10,5"/></marker>
 </defs>`.replace(/\n/g, '');
+  if (!grey) return all;
+  const messages = all.slice(all.indexOf(`<marker id="${id}-msg"`), -7);
+  return `${all.slice(0, -7)}${messages.replace(/ id="[^"]*/g, '$&-g').replace(/ class="[^"]*/g, '$& vc-past')}</defs>`;
 }
 
 function scenarioHasBottomText(d: Diagram): boolean {
@@ -302,11 +306,13 @@ function renderSequenceStructure(l: SequenceLayout, id: string, autonumber: bool
     const marker =
       m.message.head === 'arrow' ? `${id}-msg` : m.message.head === 'cross' ? `${id}-msg-cross` : m.message.head === 'async' ? `${id}-msg-async` : `${id}-msg-open`;
     const progress = frame ? frame.messages[m.index] : 1;
+    const past = frame?.earlier?.[m.index];
     const state = progress === undefined ? 'pending' : progress < 1 ? 'sending' : 'sent';
     const dash = progress !== undefined && progress < 1 ? ` stroke-dasharray="1" stroke-dashoffset="${n2(1 - progress)}"` : '';
     const hook = hooks?.message?.(m.index) ?? {};
-    out += `<g class="vc-msg" data-vc-msg="${m.index}" data-stroke="${m.message.stroke}" data-state="${state}">`;
-    out += `<path class="vc-msg-path" d="${m.path}" pathLength="1"${dash}${hook.pathAttrs ?? ''} marker-end="url(#${marker})">${hook.pathChildren ?? ''}</path>`;
+    out += `<g class="vc-msg" data-vc-msg="${m.index}" data-stroke="${m.message.stroke}" data-state="${state}"${past ? ' data-past=""' : ''}>`;
+    out += `<path class="vc-msg-path" d="${m.path}" pathLength="1"${dash}${hook.pathAttrs ?? ''} marker-end="url(#${marker}${past ? '-g' : ''})">${hook.pathChildren ?? ''}${hook.past?.[0] ?? ''}</path>`;
+    if (hook.past) out += `<path class="vc-msg-path vc-past" d="${m.path}" marker-end="url(#${marker}-g)" opacity="0">${hook.past[1]}</path>`;
     if (m.labelLines.length > 0) {
       const top = m.labelY - (m.labelLines.length - 1) * 16;
       out += `<text class="vc-msg-label">${m.labelLines.map((line, i) => `<tspan x="${n2(m.labelX)}" y="${n2(top + i * 16)}"${m.self ? ' text-anchor="start"' : ''}>${esc(line)}</tspan>`).join('')}</text>`;
@@ -462,7 +468,7 @@ export function renderSvg(diagram: Diagram, l: Layout, options: RenderOptions = 
     }
     out += `<style>${css}</style>`;
   }
-  if (!neon) out += markers(id);
+  if (!neon) out += markers(id, l.kind === 'sequence' && !!(options.frame || options.hooks));
   if (neon || options.background !== false) out += `<rect class="vc-bg" x="${x0}" y="${y0}" width="${n2(fullW)}" height="${n2(fullH)}" rx="0"/>`;
   if (title) out += `<text class="vc-title" x="${n2(l.width / 2)}" y="${neon ? 52 : 24}">${esc(title)}</text>`;
   if (neon && l.kind === 'flow' && diagram.kind === 'flow') out += renderNeonStructure(diagram, l, id, height, options.frame, options.hooks);
