@@ -117,22 +117,34 @@ export interface Player {
   destroy(): void;
 }
 
+/* The player's colours: black and white, and navy with sky blue for a neon diagram. */
+const LIGHT =
+  '--vc-text:#121212;--vc-muted:#5c5c5c;--vc-surface:#fff;--vc-surface-2:#f5f5f5;--vc-border:#ddd;--vc-track:#d5d5d5;--vc-accent:#121212;--vc-accent-soft:#e4e4e4;--vc-on-accent:#fff';
+const DARK =
+  '--vc-text:#ededed;--vc-muted:#969696;--vc-surface:#0a0a0a;--vc-surface-2:#000;--vc-border:#222;--vc-track:#2a2a2a;--vc-accent:#ededed;--vc-accent-soft:#1f1f1f;--vc-on-accent:#000';
+const NEON =
+  '--vc-text:#e6e9f2;--vc-muted:#8a93a8;--vc-surface:#0d111b;--vc-surface-2:#0a0d15;--vc-border:rgba(148,163,184,.16);--vc-track:rgba(148,163,184,.18);--vc-accent:#38bdf8;--vc-accent-soft:rgba(56,189,248,.14);--vc-on-accent:#04121c';
+/** A player of a diagram that is not neon. What is inside `:where` adds no strength to a rule. */
+const PLAIN = '.vc-player:where(:not([data-vc-neon]))';
+/** The same with no strength at all, so that a host page's own rule for the part wins. */
+const WEAK = ':where(.vc-player:not([data-vc-neon]))';
+
 const PLAYER_CSS = `
 .vc-player{
   --vc-font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Inter,sans-serif;
   --vc-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
   --vc-radius:14px;
-  --vc-text:#0f172a;--vc-muted:#64748b;--vc-surface:#ffffff;--vc-surface-2:#f6f8fb;--vc-border:rgba(15,23,42,.10);
-  --vc-track:rgba(15,23,42,.10);--vc-accent:#0284c7;--vc-accent-soft:rgba(2,132,199,.12);--vc-on-accent:#ffffff;
+  ${LIGHT};
   --vc-ring:0 0 0 2px var(--vc-surface),0 0 0 4px var(--vc-accent);
   --vc-ease:cubic-bezier(.22,1,.36,1);
   position:relative;display:flex;flex-direction:column;max-width:100%;min-width:0;container-type:inline-size;container-name:vc-player;
   font-family:var(--vc-font);color:var(--vc-text);outline:none;
 }
-.vc-player[data-vc-theme=dark]{--vc-text:#e6e9f2;--vc-muted:#8a93a8;--vc-surface:#0d111b;--vc-surface-2:#0a0d15;--vc-border:rgba(148,163,184,.16);--vc-track:rgba(148,163,184,.18);--vc-accent:#38bdf8;--vc-accent-soft:rgba(56,189,248,.14);--vc-on-accent:#04121c}
-@media (prefers-color-scheme:dark){.vc-player[data-vc-theme=auto]{--vc-text:#e6e9f2;--vc-muted:#8a93a8;--vc-surface:#0d111b;--vc-surface-2:#0a0d15;--vc-border:rgba(148,163,184,.16);--vc-track:rgba(148,163,184,.18);--vc-accent:#38bdf8;--vc-accent-soft:rgba(56,189,248,.14);--vc-on-accent:#04121c}}
-:root[data-theme=dark] .vc-player[data-vc-theme=auto],.dark .vc-player[data-vc-theme=auto]{--vc-text:#e6e9f2;--vc-muted:#8a93a8;--vc-surface:#0d111b;--vc-surface-2:#0a0d15;--vc-border:rgba(148,163,184,.16);--vc-track:rgba(148,163,184,.18);--vc-accent:#38bdf8;--vc-accent-soft:rgba(56,189,248,.14);--vc-on-accent:#04121c}
-:root[data-theme=light] .vc-player[data-vc-theme=auto],.light .vc-player[data-vc-theme=auto]{--vc-text:#0f172a;--vc-muted:#64748b;--vc-surface:#ffffff;--vc-surface-2:#f6f8fb;--vc-border:rgba(15,23,42,.10);--vc-track:rgba(15,23,42,.10);--vc-accent:#0284c7;--vc-accent-soft:rgba(2,132,199,.12);--vc-on-accent:#ffffff}
+.vc-player[data-vc-theme=dark]{${DARK}}
+.vc-player[data-vc-neon]{${NEON}}
+@media (prefers-color-scheme:dark){.vc-player[data-vc-theme=auto]{${DARK}}}
+:root[data-theme=dark] .vc-player[data-vc-theme=auto],.dark .vc-player[data-vc-theme=auto]{${DARK}}
+:root[data-theme=light] .vc-player[data-vc-theme=auto],.light .vc-player[data-vc-theme=auto]{${LIGHT}}
 .vc-player[data-layout=card]{background:var(--vc-surface);border:1px solid var(--vc-border);border-radius:var(--vc-radius);overflow:hidden}
 .vc-player:focus-visible{box-shadow:var(--vc-ring);border-radius:var(--vc-radius)}
 .vc-player[data-controls-position=top] .vc-controls{order:1}
@@ -160,6 +172,10 @@ const PLAYER_CSS = `
 .vc-player .vc-toggle-thumb{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .28s var(--vc-ease)}
 .vc-player .vc-toggle[aria-checked=true] .vc-toggle-track{background:var(--vc-accent)}
 .vc-player .vc-toggle[aria-checked=true] .vc-toggle-thumb{transform:translateX(12px)}
+${WEAK} .vc-toggle-track,${WEAK} .vc-progress-track{outline:1px solid var(--vc-muted)}
+${PLAIN} .vc-toggle .vc-toggle-thumb{background:var(--vc-muted)}
+${PLAIN} .vc-toggle[aria-checked=true] .vc-toggle-thumb{background:var(--vc-on-accent)}
+${PLAIN} .vc-chip:where([aria-selected=true],[aria-checked=true]){outline:1px solid var(--vc-text);outline-offset:-1px}
 
 .vc-player .vc-stage{overflow:auto;max-width:100%;padding:14px}
 .vc-player[data-layout=plain] .vc-stage{padding:0}
@@ -196,6 +212,8 @@ const PLAYER_CSS = `
 .vc-player .vc-speed{display:inline-flex;gap:1px;padding:2px;border-radius:8px;background:var(--vc-surface);border:1px solid var(--vc-border)}
 .vc-player .vc-speed .vc-chip{padding:3px 7px;border-radius:6px;font:500 11px/1.2 var(--vc-mono)}
 .vc-player .vc-speed .vc-chip[aria-checked=true]{background:var(--vc-accent-soft);color:var(--vc-accent);box-shadow:none}
+${PLAIN} .vc-btn[data-primary]:focus-visible,${PLAIN} .vc-speed .vc-chip[aria-checked=true]:focus-visible{box-shadow:var(--vc-ring)}
+${PLAIN} .vc-progress-tick:not([data-done]){background:var(--vc-muted)}
 .vc-player .vc-errors{margin:0 14px 14px;font:12px var(--vc-mono);color:#ef4444;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.35);border-radius:8px;padding:8px 10px;white-space:pre-wrap}
 @container vc-player (max-width:560px){.vc-bar{flex-wrap:wrap;justify-content:space-between;gap:8px 10px}.vc-timeline{order:3;flex-basis:100%}}
 @container vc-player (max-width:460px){.vc-header-actions{margin-left:0;width:100%;justify-content:space-between}}
@@ -402,6 +420,7 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
     // `look: neon` is always dark, and so are the controls around it.
     const theme = diagram.config.look === 'neon' ? 'dark' : (options.theme ?? diagram.config.theme);
     root.dataset['vcTheme'] = theme;
+    root.toggleAttribute('data-vc-neon', diagram.config.look === 'neon');
 
     // Header: shown when enabled and it has something to show. When it carries the title, the stage is drawn
     // without the diagram's own title (no duplicate, no reserved space). Exports keep the title.
