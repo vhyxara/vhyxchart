@@ -19,18 +19,18 @@ function validateFlowScenarios(d: FlowDiagram, diags: Diagnostics): void {
     switch (step.kind) {
       case 'travel':
         for (const id of [step.from, step.to]) {
-          if (!nodeIds.has(id)) diags.error(ChartErrorCode.UNKNOWN_NODE, step.line, `Unknown node "${id}" in scenario`, `Declare it first, e.g. ${id}[${id}]`);
+          if (!nodeIds.has(id)) diags.error(ChartErrorCode.UNKNOWN_NODE, step.line, `Unknown box "${id}" in story`, `Declare it first, e.g. ${id}[${id}]`);
         }
         if (nodeIds.has(step.from) && nodeIds.has(step.to) && !hasEdge(step.from, step.to)) {
-          diags.error(ChartErrorCode.NO_EDGE, step.line, `No edge between "${step.from}" and "${step.to}"`, `Tokens travel along edges. Add: ${step.from} --> ${step.to}`);
+          diags.error(ChartErrorCode.NO_EDGE, step.line, `No arrow between "${step.from}" and "${step.to}"`, `Moves go along arrows. Add: ${step.from} --> ${step.to}`);
         }
         return;
       case 'state':
       case 'pulse':
-        for (const id of step.nodes) if (!nodeIds.has(id)) diags.error(ChartErrorCode.UNKNOWN_NODE, step.line, `Unknown node "${id}" in scenario`);
+        for (const id of step.nodes) if (!nodeIds.has(id)) diags.error(ChartErrorCode.UNKNOWN_NODE, step.line, `Unknown box "${id}" in story`);
         return;
       case 'note':
-        if (step.target && !nodeIds.has(step.target)) diags.error(ChartErrorCode.UNKNOWN_NODE, step.line, `Unknown node "${step.target}" in note`);
+        if (step.target && !nodeIds.has(step.target)) diags.error(ChartErrorCode.UNKNOWN_NODE, step.line, `Unknown box "${step.target}" in note`);
         return;
       case 'parallel':
         step.steps.forEach(visit);

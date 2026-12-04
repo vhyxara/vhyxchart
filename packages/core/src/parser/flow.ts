@@ -531,7 +531,7 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
         const group = groups.find((g) => g.id === id);
         if (node && !node.classes.includes(cls[2] ?? '')) node.classes.push(cls[2] ?? '');
         else if (group) group.classes.push(cls[2] ?? '');
-        else diags.warn(ChartErrorCode.UNKNOWN_NODE, line, `class: unknown node "${id}"`);
+        else diags.warn(ChartErrorCode.UNKNOWN_NODE, line, `class: unknown box "${id}"`);
       }
       const index = statement(src, 'class');
       if (positions) {
@@ -555,7 +555,7 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
         const decl = parseStyleList(style[2] ?? '');
         Object.assign(node.style, decl);
         readLook(nodeLooks, node.id, decl, line, lookWarned, diags);
-      } else diags.warn(ChartErrorCode.UNKNOWN_NODE, line, `style: unknown node "${style[1]}"`);
+      } else diags.warn(ChartErrorCode.UNKNOWN_NODE, line, `style: unknown box "${style[1]}"`);
       const index = statement(src, 'style');
       if (positions) {
         positions.looks.push({
@@ -657,7 +657,7 @@ export function parseFlow(lines: readonly SourceLine[], config: DiagramConfig, d
         ChartErrorCode.UNKNOWN_STATEMENT,
         line,
         `Cannot read the rest of "${text}" (near "${scanner.text.slice(scanner.pos, scanner.pos + 12)}")`,
-        'Edges look like A --> B, A -->|label| B, A -.-> B, A ==> B, A --- B',
+        'Arrows look like A --> B, A -->|label| B, A -.-> B, A ==> B, A --- B',
       );
     }
     i++;

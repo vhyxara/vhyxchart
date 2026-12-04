@@ -85,23 +85,26 @@ function names(d: Diagram): (id: string) => string {
   return (id) => shown.get(id)?.replace(/\s+/g, ' ').trim() || id;
 }
 
+/** A state in everyday words. */
+const SAID: Record<NodeState, string> = { active: 'working', done: 'done', error: 'failed', warn: 'warning', skipped: 'skipped', idle: 'back to normal' };
+
 /** The caption of a step that has no text of its own. */
 function describe(step: Step, name: (id: string) => string): string {
   switch (step.kind) {
     case 'travel':
       return `${name(step.from)} → ${name(step.to)}${step.label ? `: ${step.label}` : ''}`;
     case 'state':
-      return `${step.nodes.map(name).join(', ')} ${step.nodes.length > 1 ? 'are' : 'is'} ${step.state}`;
+      return `${step.nodes.map(name).join(', ')} ${step.nodes.length > 1 ? 'are' : 'is'} ${SAID[step.state]}`;
     case 'pulse':
-      return `highlight ${step.nodes.map(name).join(', ')}`;
+      return `${step.nodes.map(name).join(', ')} ${step.nodes.length > 1 ? 'light' : 'lights'} up`;
     case 'note':
       return step.text;
     case 'caption':
       return step.text;
     case 'wait':
-      return `wait ${step.ms}ms`;
+      return `Wait ${(Math.round(step.ms / 100) / 10).toFixed(1)} s`;
     case 'reset':
-      return 'reset';
+      return 'Everything back to normal';
     case 'parallel':
       return step.steps.map((s) => describe(s, name)).join(' · ');
     case 'compare':

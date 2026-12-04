@@ -246,7 +246,7 @@ export function parseStepBlock(
         `Unknown step "${src.text}"`,
         dialect === 'array'
           ? 'Array steps: compare i j · swap i j · set i value · mark i sorted · pointer name i · note text · wait 500ms'
-          : 'Scenario steps: a -> b : label · a is active|done|error|warn · note a : text · highlight a · wait 1s · reset',
+          : 'Story steps: a -> b : label · a is active|done|error|warn · note a : text · highlight a · wait 1s · reset',
       );
     } else {
       steps.push(...parsed);

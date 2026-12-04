@@ -164,7 +164,7 @@ describe('scenarios', () => {
     const codes = r.diagnostics.map((d) => d.code);
     expect(codes).toContain('VC_NO_EDGE');
     expect(codes).toContain('VC_UNKNOWN_NODE');
-    expect(r.diagnostics.find((d) => d.code === 'VC_NO_EDGE')?.suggestion).toBe('Tokens travel along edges. Add: a --> c');
+    expect(r.diagnostics.find((d) => d.code === 'VC_NO_EDGE')?.suggestion).toBe('Moves go along arrows. Add: a --> c');
   });
 
   it('parseStrict throws VhyxChartError with diagnostics', () => {
