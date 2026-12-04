@@ -23,14 +23,14 @@ const n3 = (x: number): string => String(Math.round(x * 1000) / 1000);
 const PURPLE = '#8b5cf6';
 const RADIUS = { main: 44, normal: 26, small: 14 } as const;
 
-export function neonCss(id: string, horizontal: boolean): string {
+export function neonCss(s: string, horizontal: boolean): string {
   const text = neonSpace(horizontal).text;
-  const s = `[data-vc-id="${id}"]`;
+  const own = `${s}.vc.vc-neon`;
   return (
     // Outranks the theme variables, so the canvas is the same in every host.
-    `.vc.vc-neon${s}{--vc-bg:#020204;--vc-fg:#f8fafc;--vc-muted:#a8b3c7;--vc-node-text:#f8fafc;--vc-node-stroke:#3b4252;--vc-group-fill:#94a3b814;--vc-group-stroke:#64748b;--vc-group-text:#cbd5e1}` +
+    `${own}{--vc-bg:#020204;--vc-fg:#f8fafc;--vc-muted:#a8b3c7;--vc-node-text:#f8fafc;--vc-node-stroke:#3b4252;--vc-group-fill:#94a3b814;--vc-group-stroke:#64748b;--vc-group-text:#cbd5e1}` +
     `${s} .vc-group>rect{stroke-width:2.4}` +
-    `.vc.vc-neon${s} *{transition:none;animation:none}` +
+    `${own} *{transition:none;animation:none}` +
     `${s} .vc-title{font-size:34px}` +
     `${s} .vc-caption{font-size:30px}` +
     `${s} .vc-note text{font-size:${text}px}` +

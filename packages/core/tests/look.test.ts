@@ -347,7 +347,8 @@ describe('neon drawing', () => {
 
   it('has no flowing dashes, CSS animation or transition', () => {
     const svg = render(source).svg;
-    const own = svg.slice(svg.indexOf('.vc.vc-neon['), svg.indexOf('</style>'));
+    // The neon drawing's own rules, which come after the stylesheet it shares.
+    const own = svg.slice(svg.indexOf('svg.vc-neon[data-vc-id'), svg.indexOf('</style>'));
     expect(own).toContain('{transition:none;animation:none}');
     expect(own.replace('{transition:none;animation:none}', '')).not.toMatch(/transition|animation/);
     expect(render('---\nlook: neon\n---\nflowchart\n a --> b').svg).not.toContain('vc-ambient"');

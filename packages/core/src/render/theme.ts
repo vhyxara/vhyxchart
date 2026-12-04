@@ -84,7 +84,9 @@ export const STATE_COLORS: Readonly<Record<string, { stroke: string; fill: strin
 
 /**
  * Base stylesheet shared by every diagram (safe to include many times).
- * `classic` is the earlier stylesheet, text for text, which only neon draws with.
+ * `classic` is the earlier stylesheet, which only neon draws with. Its selectors
+ * name `.vc-neon`: on a page with other drawings it must not repaint them, nor
+ * theirs it, so it is one class stronger than the stylesheet of the others.
  */
 export function baseCss(classic = false): string {
   const blue = 'var(--vc-blue)';
@@ -109,7 +111,7 @@ export function baseCss(classic = false): string {
   const builtins = Object.entries(BUILTIN_CLASSES)
     .map(([name, c]) => `.vc .vc-c-${name}>.vc-shape{stroke:${c.stroke};fill:${c.fill}}`)
     .join('');
-  return `
+  const css = `
 .vc{${LIGHT_}font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;}
 .vc[data-vc-theme="dark"]{${DARK_}}
 @media (prefers-color-scheme:dark){.vc[data-vc-theme="auto"]{${DARK_}}}
@@ -174,4 +176,5 @@ export function baseCss(classic = false): string {
 @keyframes vc-flow{to{stroke-dashoffset:-22}}
 @media (prefers-reduced-motion:reduce){.vc.vc-ambient .vc-edge-path{animation:none}.vc *{transition:none!important}}
 ${builtins}${states}`.replace(/\n/g, '');
+  return classic ? css.replace(/\.vc(?![\w-])/g, '.vc.vc-neon') : css;
 }

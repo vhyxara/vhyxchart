@@ -135,7 +135,8 @@ describe('what stays as it was', () => {
     expect(svg).toContain('--vc-blue:#3b82f6;--vc-green:#22c55e');
     expect(svg).not.toContain('--vc-active');
     expect(renderAnimatedSvg(parse(NEON).diagram, { id: 'x' })).not.toContain('--vc-active');
-    expect(baseCss(true)).toContain('.vc .vc-node[data-state="active"]>.vc-shape,.vc .vc-cell-g[data-state="active"]>.vc-cell{stroke:var(--vc-blue);fill:var(--vc-blue-soft)');
+    // Text for text, but that every `.vc` names `.vc-neon` too.
+    expect(baseCss(true).split('.vc.vc-neon').join('.vc')).toContain('.vc .vc-node[data-state="active"]>.vc-shape,.vc .vc-cell-g[data-state="active"]>.vc-cell{stroke:var(--vc-blue);fill:var(--vc-blue-soft)');
   });
 
   it('does not change a layout', () => {

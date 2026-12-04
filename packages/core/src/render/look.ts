@@ -19,12 +19,12 @@ function colours(accent: string): readonly [string, string] {
   return ACCENTS.get(accent) ?? [accent, `${accent}29`];
 }
 
-export function classicLookCss(d: FlowDiagram, id: string): string {
+export function classicLookCss(d: FlowDiagram, scope: string): string {
   let css = '';
   for (const node of d.nodes) {
     if (!node.look?.accent) continue;
     const [stroke, fill] = colours(node.look.accent);
-    css += `[data-vc-id="${id}"] [data-vc-node="${esc(node.id)}"]>.vc-shape{stroke:${stroke};fill:${fill}}`;
+    css += `${scope} [data-vc-node="${esc(node.id)}"]>.vc-shape{stroke:${stroke};fill:${fill}}`;
   }
   return css;
 }

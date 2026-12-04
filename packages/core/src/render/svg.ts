@@ -131,17 +131,26 @@ export function styleDecl(style: Record<string, string>): string {
     .join(';');
 }
 
-function flowScopedCss(d: FlowDiagram, id: string): string {
+/**
+ * The selector that picks out one drawing. The element name makes its rules a
+ * little stronger than the shared stylesheet of any other drawing on the page,
+ * and still weaker than the states of its own. A neon drawing's rules are all
+ * one class stronger; see `baseCss`.
+ */
+const scope = (id: string, neon: boolean): string => `svg${neon ? '.vc-neon' : ''}[data-vc-id="${id}"]`;
+
+/** The file's own colours. `scope` picks out this drawing. */
+function flowScopedCss(d: FlowDiagram, scope: string): string {
   let css = '';
   for (const [name, style] of Object.entries(d.classDefs)) {
     const decl = styleDecl(style);
     const textColor = style['color'];
-    if (decl) css += `[data-vc-id="${id}"] .vc-c-${name}>.vc-shape{${decl}}`;
-    if (textColor && /^[#\w]+$/.test(textColor)) css += `[data-vc-id="${id}"] .vc-c-${name}>text{fill:${textColor}}`;
+    if (decl) css += `${scope} .vc-c-${name}>.vc-shape{${decl}}`;
+    if (textColor && /^[#\w]+$/.test(textColor)) css += `${scope} .vc-c-${name}>text{fill:${textColor}}`;
   }
   for (const node of d.nodes) {
     const decl = styleDecl(node.style);
-    if (decl) css += `[data-vc-id="${id}"] [data-vc-node="${esc(node.id)}"]>.vc-shape{${decl}}`;
+    if (decl) css += `${scope} [data-vc-node="${esc(node.id)}"]>.vc-shape{${decl}}`;
   }
   return css;
 }
@@ -429,9 +438,9 @@ function aspectRatio(aspect: number | string | undefined): number | null {
 export function renderSvg(diagram: Diagram, l: Layout, options: RenderOptions = {}): string {
   const look = usesLook(diagram);
   const neon = diagram.kind === 'flow' && l.kind === 'flow' && l.look === 'neon';
-  // Diagrams with look settings differ in ways a short prefix misses, so hash all of them.
-  const id = options.id ?? hashId(look ? JSON.stringify([diagram, l]) : JSON.stringify(l).slice(0, 4000) + diagram.kind);
   const theme = neon ? 'dark' : (options.theme ?? diagram.config.theme);
+  // Drawings that differ in anything, the theme too, must differ in id: rules and arrow heads are found by it.
+  const id = options.id ?? hashId(JSON.stringify([diagram, l, theme]));
   const height = viewHeight(diagram, l);
   const ambient = !neon && (options.ambient ?? (diagram.kind === 'flow' && diagram.scenarios.length === 0 && diagram.config.ambient));
   const title = diagram.config.title;
@@ -447,9 +456,9 @@ export function renderSvg(diagram: Diagram, l: Layout, options: RenderOptions = 
     let css = baseCss(neon);
     if (diagram.kind === 'flow') {
       // Accent rules come first, so explicit `classDef` / `style` colours still win.
-      if (look && !neon) css += classicLookCss(diagram, id);
-      css += flowScopedCss(diagram, id);
-      if (neon) css += neonCss(id, (l as FlowLayout).horizontal);
+      if (look && !neon) css += classicLookCss(diagram, scope(id, false));
+      css += flowScopedCss(diagram, scope(id, neon));
+      if (neon) css += neonCss(scope(id, true), (l as FlowLayout).horizontal);
     }
     out += `<style>${css}</style>`;
   }
