@@ -36,7 +36,7 @@ const LIGHT = `
 --vc-node-fill:#fff;--vc-node-stroke:#c4c4c4;--vc-node-text:#0a0a0a;
 --vc-edge:#8a8a8a;--vc-edge-label-bg:#fff;
 --vc-group-fill:rgba(0,0,0,.03);--vc-group-stroke:#c4c4c4;--vc-group-text:#5c5c5c;
---vc-note-fill:#fefce8;--vc-note-stroke:#eab308;--vc-note-text:#713f12;
+--vc-note-fill:#fafafa;--vc-note-stroke:#c4c4c4;--vc-note-text:#0a0a0a;
 --vc-blue:#3b82f6;--vc-green:#16a34a;--vc-yellow:#bf8700;--vc-red:#ef4444;--vc-purple:#a855f7;--vc-gray:#6b7280;--vc-orange:#ea580c;
 --vc-blue-soft:rgba(59,130,246,.12);--vc-green-soft:rgba(34,197,94,.14);--vc-yellow-soft:rgba(234,179,8,.16);
 --vc-red-soft:rgba(239,68,68,.14);--vc-purple-soft:rgba(168,85,247,.14);--vc-gray-soft:rgba(107,114,128,.12);
@@ -50,7 +50,7 @@ const DARK = `
 --vc-node-fill:#111;--vc-node-stroke:#3a3a3a;--vc-node-text:#f9fafb;
 --vc-edge:#666;--vc-edge-label-bg:#0a0a0a;
 --vc-group-fill:rgba(255,255,255,.04);--vc-group-stroke:#3a3a3a;--vc-group-text:#969696;
---vc-note-fill:#422006;--vc-note-stroke:#eab308;--vc-note-text:#fef9c3;
+--vc-note-fill:#141414;--vc-note-stroke:#3a3a3a;--vc-note-text:#ededed;
 --vc-blue-soft:rgba(59,130,246,.22);--vc-green-soft:rgba(34,197,94,.2);--vc-yellow-soft:rgba(234,179,8,.2);
 --vc-red-soft:rgba(239,68,68,.22);--vc-purple-soft:rgba(168,85,247,.22);--vc-gray-soft:rgba(107,114,128,.25);
 --vc-token:#fff;--vc-cell-fill:#111;
