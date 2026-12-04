@@ -119,8 +119,10 @@ describe('look settings', () => {
     const styled = render('flowchart\n a[A] --> b\n style a icon:bot,badge:code,size:main,accent:orange').svg;
     expect(parseXml(styled).querySelectorAll('.vc-icon')).toHaveLength(2);
     expect(styled).toContain('stroke:var(--vc-orange)');
-    expect(styled).not.toContain('vc-neon');
-    for (const marker of ['vc-icon', 'vc-neon', 'vc-nx', '<filter', '<pattern']) expect(plain).not.toContain(marker);
+    // The one place a plain drawing names neon: the rule that keeps its dark colours off a neon drawing beside it.
+    const own = (svg: string): string => svg.replace(':where(:not(.vc-neon))', '');
+    expect(own(styled)).not.toContain('vc-neon');
+    for (const marker of ['vc-icon', 'vc-neon', 'vc-nx', '<filter', '<pattern']) expect(own(plain)).not.toContain(marker);
   });
 
   it('grows a box for a long label', () => {

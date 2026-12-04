@@ -40,7 +40,7 @@ const LIGHT = `
 --vc-blue:#3b82f6;--vc-green:#16a34a;--vc-yellow:#bf8700;--vc-red:#ef4444;--vc-purple:#a855f7;--vc-gray:#6b7280;--vc-orange:#ea580c;
 --vc-blue-soft:rgba(59,130,246,.12);--vc-green-soft:rgba(34,197,94,.14);--vc-yellow-soft:rgba(234,179,8,.16);
 --vc-red-soft:rgba(239,68,68,.14);--vc-purple-soft:rgba(168,85,247,.14);--vc-gray-soft:rgba(107,114,128,.12);
---vc-token:#0a0a0a;--vc-cell-fill:#fff;
+--vc-token:#0a0a0a;--vc-cell-fill:#fff;--vc-red-glow:rgba(239,68,68,.5);
 --vc-active:#0a0a0a;--vc-active-soft:rgba(0,0,0,.06);--vc-active-glow:rgba(0,0,0,.25);
 --vc-on-active:#fff;`;
 
@@ -51,12 +51,12 @@ const DARK = `
 --vc-edge:#666;--vc-edge-label-bg:#0a0a0a;
 --vc-group-fill:rgba(255,255,255,.04);--vc-group-stroke:#3a3a3a;--vc-group-text:#969696;
 --vc-note-fill:#141414;--vc-note-stroke:#3a3a3a;--vc-note-text:#ededed;
---vc-blue-soft:rgba(59,130,246,.22);--vc-green-soft:rgba(34,197,94,.2);--vc-yellow-soft:rgba(234,179,8,.2);
---vc-red-soft:rgba(239,68,68,.22);--vc-purple-soft:rgba(168,85,247,.22);--vc-gray-soft:rgba(107,114,128,.25);
+--vc-blue-soft:rgba(59,130,246,.22);--vc-green-soft:rgba(62,207,142,.2);--vc-yellow-soft:rgba(234,179,8,.2);
+--vc-red-soft:rgba(248,113,113,.22);--vc-purple-soft:rgba(168,85,247,.22);--vc-gray-soft:rgba(107,114,128,.25);
 --vc-token:#fff;--vc-cell-fill:#111;
 --vc-active:#fff;--vc-active-soft:rgba(255,255,255,.12);--vc-active-glow:rgba(255,255,255,.4);
 --vc-on-active:#0a0a0a;
---vc-green:#22c55e;--vc-yellow:#eab308;--vc-orange:#f97316;`;
+--vc-green:#3ecf8e;--vc-red:#f87171;--vc-red-glow:rgba(248,113,113,.5);--vc-yellow:#eab308;--vc-orange:#f97316;`;
 
 /** Built-in semantic classes usable as `A:::success` or `class A danger`. */
 export const BUILTIN_CLASSES: Readonly<Record<string, { stroke: string; fill: string }>> = {
@@ -113,7 +113,7 @@ export function baseCss(classic = false): string {
     .join('');
   const css = `
 .vc{${LIGHT_}font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;}
-.vc[data-vc-theme="dark"]{${DARK_}}
+.vc${classic ? '' : ':where(:not(.vc-neon))'}[data-vc-theme="dark"]{${DARK_}}
 @media (prefers-color-scheme:dark){.vc[data-vc-theme="auto"]{${DARK_}}}
 :root[data-theme="dark"] .vc[data-vc-theme="auto"],.dark .vc[data-vc-theme="auto"]{${DARK_}}
 :root[data-theme="light"] .vc[data-vc-theme="auto"],.light .vc[data-vc-theme="auto"]{${LIGHT_}}
@@ -123,7 +123,7 @@ export function baseCss(classic = false): string {
 .vc .vc-shape{fill:var(--vc-node-fill);stroke:var(--vc-node-stroke);stroke-width:1.5;transition:fill .35s ease,stroke .35s ease,stroke-width .35s ease}
 .vc .vc-node{transition:transform .25s ease}
 .vc .vc-node[data-state="active"]>.vc-shape{filter:drop-shadow(0 0 6px ${glow})}
-.vc .vc-node[data-state="error"]>.vc-shape{filter:drop-shadow(0 0 6px rgba(239,68,68,.5))}
+.vc .vc-node[data-state="error"]>.vc-shape{filter:drop-shadow(0 0 6px ${classic ? 'rgba(239,68,68,.5)' : 'var(--vc-red-glow)'})}
 .vc .vc-start{fill:var(--vc-fg);stroke:none}
 .vc .vc-end-outer{fill:none;stroke:var(--vc-fg);stroke-width:1.5}
 .vc .vc-end-inner{fill:var(--vc-fg)}

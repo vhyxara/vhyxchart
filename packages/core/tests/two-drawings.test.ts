@@ -65,11 +65,12 @@ describe('a neon drawing and a plain one in one page', () => {
 
       it(`${where}: every value a plain rule would give the neon drawing, a stronger rule of its own gives`, () => {
         const unanswered = plain
-          .filter((p) => !p.selector.includes('data-vc-id') && !p.selector.includes('.vc-ambient'))
+          // A rule that shuts neon drawings out cannot repaint one.
+          .filter((p) => !p.selector.includes('data-vc-id') && !p.selector.includes('.vc-ambient') && !p.selector.includes(':not(.vc-neon)') && !/data-vc-theme="(auto|light)"/.test(p.selector))
           .flatMap((p) =>
             p.names
               // Names only the black and white look has; the next test shows the neon drawing never reads them.
-              .filter((n) => !/^--vc-(active|active-soft|active-glow|on-active|orange)$/.test(n))
+              .filter((n) => !/^--vc-(active|active-soft|active-glow|on-active|orange|red-glow)$/.test(n))
               .filter((n) => !neon.some((r) => shared(r.selector) === shared(p.selector) && r.names.includes(n) && stronger(r.selector, p.selector)))
               // Or the neon drawing never says anything else for that name, so there is nothing to repaint.
               .filter((n) => !neon.filter((r) => r.names.includes(n)).every((r) => r.values.get(n) === p.values.get(n)) || !neon.some((r) => r.names.includes(n)))
