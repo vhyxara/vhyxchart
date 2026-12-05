@@ -4,7 +4,8 @@ import type { CellValue, Diagram, FlowDiagram, NodeState, Step } from '../model.
 export type Action =
   | { kind: 'travel'; edgeId: string; reverse: boolean; label?: string }
   | { kind: 'state'; node: string; state: NodeState }
-  | { kind: 'pulse'; node: string }
+  /** `arrival`: the glow a move gives the box it arrives at, not a highlight asked for. */
+  | { kind: 'pulse'; node: string; arrival?: true }
   | { kind: 'note'; target?: string; text: string }
   | { kind: 'caption'; text: string }
   | { kind: 'reset' }
@@ -194,7 +195,7 @@ export function compileTimeline(diagram: Diagram, scenarioIndex = 0): Timeline {
         const e = edgeFor(diagram, step.from, step.to);
         if (!e) return 0;
         push(travel, { kind: 'travel', edgeId: e.id, reverse: e.reverse, ...(step.label ? { label: step.label } : {}) });
-        actions.push({ start: t + travel, end: t + travel + scale(BASE.pulse), step: stepIndex, action: { kind: 'pulse', node: step.to } });
+        actions.push({ start: t + travel, end: t + travel + scale(BASE.pulse), step: stepIndex, action: { kind: 'pulse', node: step.to, arrival: true } });
         return travel;
       }
       case 'state':
@@ -338,6 +339,9 @@ export function frameAt(timeline: Timeline, t: number): Frame {
   /** Sequence: the messages that have started, each with its step; steps come in order. */
   const sent: Array<[number, number]> = [];
 
+  /** Node → when the glow shown on it began, if a move's arrival gave it. */
+  const arrived: Record<string, number> = {};
+
   for (const a of timeline.actions) {
     // An action starting exactly at t belongs to the next step (except at 0),
     // so "end of step N" never shows the first effect of step N+1.
@@ -363,9 +367,15 @@ export function frameAt(timeline: Timeline, t: number): Frame {
         // A repeated state keeps its glow; a new one rises from nothing.
         nodeGlow[act.node] = frame.nodeStates[act.node] === act.state ? Math.max(nodeGlow[act.node] ?? 0, p) : p;
         frame.nodeStates[act.node] = act.state;
+        // A mark shows at once: the glow of a move that arrived before it goes as the mark rises.
+        // Working glows with that same light, so it keeps it.
+        if (act.state !== 'active' && arrived[act.node]! <= a.start) frame.pulses[act.node]! *= 1 - p;
         break;
       case 'pulse':
-        if (running) frame.pulses[act.node] = Math.sin(p * Math.PI);
+        if (running) {
+          frame.pulses[act.node] = Math.sin(p * Math.PI);
+          arrived[act.node] = act.arrival ? a.start : Infinity;
+        }
         break;
       case 'note':
         notes.set(act.target ?? '', { ...(act.target ? { target: act.target } : {}), text: act.text, start: a.start });
