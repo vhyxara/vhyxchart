@@ -8,6 +8,9 @@ import { parse, layout, renderSvg, renderAnimatedSvg, compileTimeline, frameAt, 
 import { ICONS } from '../src/icons/drawings.generated.js';
 import { lookBox } from '../src/layout/look-box.js';
 import type { FlowDiagram, FlowLayout, LaidOutEdge, Rect } from '../src/index.js';
+import { neon as neonLook, registerLook } from '../src/neon.js';
+
+registerLook(neonLook);
 
 const neon = (body: string, direction = 'LR'): { d: FlowDiagram; l: FlowLayout } => {
   const { diagram, diagnostics } = parse(`---\nlook: neon\n---\nflowchart ${direction}\n${body}\n`);

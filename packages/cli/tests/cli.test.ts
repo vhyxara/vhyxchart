@@ -72,4 +72,11 @@ describe('cli', () => {
     expect(run(['nope'], io)).toBe(1);
     expect(run(['render'], io)).toBe(1);
   });
+
+  it('draws `look: neon` without being asked to', () => {
+    const f = join(dir, 'neon.vhyx');
+    writeFileSync(f, `---\nlook: neon\n---\n${FLOW}`);
+    run(['render', f], io);
+    expect(readFileSync(join(dir, 'neon.svg'), 'utf8')).toContain('class="vc vc-flow vc-neon"');
+  });
 });

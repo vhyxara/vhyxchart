@@ -6,7 +6,8 @@ import type { Layout } from './layout/types.js';
 import { compileTimeline, frameAt, type Frame, type Timeline } from './timeline/index.js';
 import { hashId, renderDynamic, renderSvg } from './render/svg.js';
 import { renderAnimatedSvg } from './render/animate.js';
-import { neonEdgeLevel, neonNodeLevel, type GlowChannel } from './looks/neon/render.js';
+import type { GlowChannel } from './looks/neon/render.js';
+import { isNeon, missingLook, slot } from './looks/slot.js';
 
 /**
  * Player control icons: the Vhyxara media drawings (play, pause, skip-back, skip-forward from @vhyxui/icons),
@@ -413,14 +414,15 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
   const build = (src: string): void => {
     const parsed = parse(src);
     diagram = parsed.diagram;
-    diagnostics = parsed.diagnostics;
+    const missing = missingLook(parsed.diagram);
+    diagnostics = missing ? [...parsed.diagnostics, missing] : parsed.diagnostics;
     if (scenario >= Math.max(1, diagram.scenarios.length)) scenario = 0;
     timeline = compileTimeline(diagram, scenario);
     const hasTimeline = timeline.duration > 0;
     // `look: neon` is always dark, and so are the controls around it.
-    const theme = diagram.config.look === 'neon' ? 'dark' : (options.theme ?? diagram.config.theme);
+    const theme = isNeon(diagram) ? 'dark' : (options.theme ?? diagram.config.theme);
     root.dataset['vcTheme'] = theme;
-    root.toggleAttribute('data-vc-neon', diagram.config.look === 'neon');
+    root.toggleAttribute('data-vc-neon', isNeon(diagram));
 
     // Header: shown when enabled and it has something to show. When it carries the title, the stage is drawn
     // without the diagram's own title (no duplicate, no reserved space). Exports keep the title.
@@ -548,7 +550,7 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
         setAttr(el, 'data-state', st && st !== 'idle' ? st : null);
         if (lay.look === 'neon') {
           // Neon boxes never change size: activity is their glow.
-          const level = neonNodeLevel(frame, n.id);
+          const level = slot.neon!.neonNodeLevel(frame, n.id);
           setAttr(el, 'opacity', level.opacity < 1 ? String(level.opacity) : null);
           for (const g of glowEls.get(n.id) ?? []) setAttr(g, 'opacity', level.glow[g.getAttribute('data-vc-glow') as GlowChannel].toFixed(3));
         } else {
@@ -560,7 +562,7 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
         setAttr(el, 'data-active', frame.activeEdges[id] ? '' : null);
         setAttr(el, 'data-visited', frame.visitedEdges[id] ? '' : null);
       }
-      for (const [id, el] of litEls) setAttr(el, 'opacity', neonEdgeLevel(frame, id).toFixed(3));
+      for (const [id, el] of litEls) setAttr(el, 'opacity', slot.neon!.neonEdgeLevel(frame, id).toFixed(3));
     } else if (lay.kind === 'sequence') {
       for (const [i, el] of msgEls) {
         const p = frame.messages[i];

@@ -4,6 +4,9 @@ import { parse, layout, render, renderSvg, renderAnimatedSvg, compileTimeline, f
 import type { FlowDiagram, FlowLayout, LaidOutEdge, Point, Route } from '../src/index.js';
 import { createPlayer } from '../src/browser.js';
 import { ICONS } from '../src/icons/drawings.generated.js';
+import { neon as neonLook, registerLook } from '../src/neon.js';
+
+registerLook(neonLook);
 
 const flow = (source: string): { d: FlowDiagram; l: FlowLayout; warnings: Array<[number, string]> } => {
   const { diagram, diagnostics } = parse(source);

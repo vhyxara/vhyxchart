@@ -1,7 +1,10 @@
 import { autoRender, defineElement } from './browser.js';
+import { neon, registerLook } from './neon.js';
 
 export * from './browser.js';
 
+// Before any element is defined, or tags already on the page would draw plain.
+registerLook(neon);
 defineElement();
 
 // <script src="vhyxchart.global.js" data-auto></script> renders fences on load.

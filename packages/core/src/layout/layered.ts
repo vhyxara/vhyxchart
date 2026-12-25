@@ -4,7 +4,7 @@ import { routeToPath, pointAt, smoothRoute, type Point, type Route, type Rect } 
 import { layoutGroups } from './groups.js';
 import { isotonic } from './isotonic.js';
 import { isBoxShape, lookBox, CLASSIC_SIZES } from './look-box.js';
-import { layoutNeon, neonNodeSize } from '../looks/neon/layout.js';
+import { slot } from '../looks/slot.js';
 import type { FlowLayout, LaidOutEdge, LaidOutNode } from './types.js';
 
 /** Layout constants shared with the renderer. */
@@ -135,8 +135,8 @@ export function layoutFlow(diagram: FlowDiagram): FlowLayout {
   const titleHeight = diagram.config.title ? 36 : 0;
 
   // ── Sizes ───────────────────────────────────────────────
-  const neon = diagram.config.look === 'neon';
-  const sizes = new Map(diagram.nodes.map((n) => [n.id, neon ? neonNodeSize(n, () => standardSize(n), horizontal) : nodeSize(n)]));
+  const neon = diagram.config.look === 'neon' ? slot.neon : undefined;
+  const sizes = new Map(diagram.nodes.map((n) => [n.id, neon ? neon.neonNodeSize(n, () => standardSize(n), horizontal) : nodeSize(n)]));
   const v = new Map<string, VNode>();
   diagram.nodes.forEach((n, idx) => {
     const s = sizes.get(n.id) as { width: number; height: number };
@@ -279,7 +279,7 @@ export function layoutFlow(diagram: FlowDiagram): FlowLayout {
     layer.forEach((n, i) => (n.order = i));
   }
 
-  if (neon) return layoutNeon(diagram, { v, layers, chains, reversed, sizes });
+  if (neon) return neon.layoutNeon(diagram, { v, layers, chains, reversed, sizes });
 
   // ── Coordinates across ranks (isotonic regression) ───────
   const sep = (a: VNode, b: VNode): number => {

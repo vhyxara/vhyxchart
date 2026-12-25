@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parse, parseWithPositions, type FlowDiagram, type FlowPositions, type Range, type StepBlockPosition, type StepItem } from '../src/index.js';
+import { neon, registerLook } from '../src/neon.js';
+
+registerLook(neon);
 
 const SOURCE = [
   '---',

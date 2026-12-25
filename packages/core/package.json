@@ -40,6 +40,11 @@
       "import": "./dist/browser.js",
       "default": "./dist/browser.js"
     },
+    "./neon": {
+      "types": "./dist/neon.d.ts",
+      "import": "./dist/neon.js",
+      "default": "./dist/neon.js"
+    },
     "./look": {
       "types": "./dist/look-entry.d.ts",
       "import": "./dist/look-entry.js",

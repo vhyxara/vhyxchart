@@ -11,7 +11,11 @@ import { describe, expect, it } from 'vitest';
 import * as index from '../src/index.js';
 import * as browser from '../src/browser.js';
 import * as look from '../src/look-entry.js';
+import * as neonEntry from '../src/neon.js';
 import pkg from '../package.json';
+import { neon, registerLook } from '../src/neon.js';
+
+registerLook(neon);
 
 const dir = join(process.cwd(), 'tests/fixtures');
 const sources = readdirSync(dir)
@@ -81,6 +85,7 @@ describe('the record', () => {
       index: Object.keys(index).sort(),
       browser: Object.keys(browser).sort(),
       look: Object.keys(look).sort(),
+      neon: Object.keys(neonEntry).sort(),
       exports: pkg.exports,
       sideEffects: pkg.sideEffects,
     };

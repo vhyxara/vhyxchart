@@ -6,6 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import { parse, layout } from '../src/index.js';
 import type { FlowLayout, Route } from '../src/index.js';
+import { neon as neonLook, registerLook } from '../src/neon.js';
+
+registerLook(neonLook);
 
 type Cubic = Route['segments'][number];
 

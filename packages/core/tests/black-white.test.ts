@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { baseCss, layout, parse, renderAnimatedSvg, renderSvg } from '../src/index.js';
+import { neon, registerLook } from '../src/neon.js';
+
+registerLook(neon);
 
 const PLAIN = `flowchart LR
   a[A] --> b[B]

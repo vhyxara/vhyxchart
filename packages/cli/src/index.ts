@@ -2,6 +2,10 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, basename, extname, join, relative, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { parse, render, renderMarkdown, extractBlocks, type Diagnostic } from '@vhyxchart/core';
+import { neon, registerLook } from '@vhyxchart/core/neon';
+
+// The command line draws every diagram as its file asks.
+registerLook(neon);
 
 /** Parsed CLI arguments. */
 export interface Args {

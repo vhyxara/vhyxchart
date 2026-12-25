@@ -7,6 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { parse, layout, renderSvg, renderAnimatedSvg, lineWidth, ChartErrorCode } from '../src/index.js';
 import { sampleRoute } from '../src/layout/geometry.js';
 import type { FlowDiagram, FlowLayout, LaidOutGroup, LaidOutNode, Point, Rect } from '../src/index.js';
+import { neon as neonLook, registerLook } from '../src/neon.js';
+
+registerLook(neonLook);
 
 const lay = (text: string): { d: FlowDiagram; l: FlowLayout } => {
   const { diagram, diagnostics } = parse(text);

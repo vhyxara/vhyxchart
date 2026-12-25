@@ -32,6 +32,11 @@
       "require": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./neon": {
+      "types": "./dist/neon.d.ts",
+      "import": "./dist/neon.js",
+      "default": "./dist/neon.js"
+    },
     "./static": {
       "types": "./dist/static.d.ts",
       "import": "./dist/static.js",

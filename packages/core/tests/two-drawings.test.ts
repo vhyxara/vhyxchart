@@ -4,6 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { layout, parse, renderAnimatedSvg, renderSvg } from '../src/index.js';
+import { neon, registerLook } from '../src/neon.js';
+
+registerLook(neon);
 
 const BODY = `flowchart LR
   a[Start] --> b(Check):::success

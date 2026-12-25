@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { createPlayer } from '../src/browser.js';
 import { compileTimeline, frameAt, layout, parse, renderAnimatedSvg, renderSvg } from '../src/index.js';
 import { neonNodeLevel } from '../src/looks/neon/render.js';
+import { neon, registerLook } from '../src/neon.js';
+
+registerLook(neon);
 
 const diagram = (story: string, look = 'neon') => parse(`---\nlook: ${look}\n---\nflowchart LR\n  a[One] --> b[Two]\n  a --> c[Three]\n  scenario s\n${story}`).diagram;
 const timeline = (story: string, look?: string) => compileTimeline(diagram(story, look), 0);

@@ -1,6 +1,9 @@
 import * as vscode from 'vscode';
 import { parse, renderAnimatedSvg } from '@vhyxchart/core';
+import { neon, registerLook } from '@vhyxchart/core/neon';
 import { vhyxMarkdownIt, documentDiagnostics, type FenceOptions, type MarkdownItLike } from './pure.js';
+
+registerLook(neon);
 
 function options(): FenceOptions {
   const c = vscode.workspace.getConfiguration('vhyxchart');

@@ -4,6 +4,9 @@
  * live update of the preview.
  */
 import { createPlayer, type Player } from '@vhyxchart/core/browser';
+import { neon, registerLook } from '@vhyxchart/core/neon';
+
+registerLook(neon);
 
 let players: Player[] = [];
 

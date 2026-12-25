@@ -1,6 +1,9 @@
 /** What a person reads while a story plays: the names on the diagram, never the ids behind them. */
 import { describe, expect, it } from 'vitest';
 import { parse, compileTimeline, frameAt, layout, renderSvg, renderAnimatedSvg } from '../src/index.js';
+import { neon, registerLook } from '../src/neon.js';
+
+registerLook(neon);
 
 const captions = (source: string, story = 0): string[] => compileTimeline(parse(source).diagram, story).steps.map((s) => s.label);
 

@@ -2,6 +2,9 @@
 /** The player's own colours: black and white, and navy with sky blue for a neon diagram. */
 import { describe, expect, it } from 'vitest';
 import { createPlayer } from '../src/browser.js';
+import { neon, registerLook } from '../src/neon.js';
+
+registerLook(neon);
 
 const PLAIN = 'flowchart LR\n  a --> b\nscenario one\n  a -> b';
 const NEON = `---\nlook: neon\n---\n${PLAIN}`;

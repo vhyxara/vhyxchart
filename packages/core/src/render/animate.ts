@@ -3,7 +3,7 @@ import type { ArrayLayout, FlowLayout, Layout, SequenceLayout } from '../layout/
 import { layout as computeLayout } from '../layout/index.js';
 import { compileTimeline, type Timeline, type TimedAction } from '../timeline/index.js';
 import { emptyFrame, esc, renderDynamic, renderSvg, shapeMarkup, type RenderHooks } from './svg.js';
-import { neonParts } from '../looks/neon/animate.js';
+import { slot } from '../looks/slot.js';
 
 /** Options for {@link renderAnimatedSvg}. */
 export interface AnimatedSvgOptions {
@@ -342,7 +342,7 @@ export function renderAnimatedSvg(diagram: Diagram, options: AnimatedSvgOptions 
   const anim = new Anim(tl.duration + hold, options.loop ?? diagram.config.loop);
   const parts =
     l.kind === 'flow' && l.look === 'neon'
-      ? neonParts(diagram, l, tl, { total: anim.total, loop: anim.loop })
+      ? slot.neon!.neonParts(diagram, l, tl, { total: anim.total, loop: anim.loop })
       : l.kind === 'flow'
       ? flowParts(diagram, l, tl, anim)
       : l.kind === 'sequence'

@@ -3,6 +3,9 @@ import { describe, it, expect } from 'vitest';
 import { parse, layout, renderSvg, renderAnimatedSvg, compileTimeline, frameAt, pointAt } from '../src/index.js';
 import type { Frame, Point, Route, Timeline } from '../src/index.js';
 import { createPlayer } from '../src/browser.js';
+import { neon, registerLook } from '../src/neon.js';
+
+registerLook(neon);
 
 const head = (extra = ''): string => `---\nlook: neon\n${extra}---\n`;
 
