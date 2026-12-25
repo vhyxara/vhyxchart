@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant C as Client
+  participant S as Server
+  C->>S: SYN
+  S->>C: SYN-ACK
+  C->>S: ACK
+  Note over C,S: connection established
+  par
+    C->>S: data
+  and
+    S->>C: data
+  end
+  C-)S: FIN

@@ -1,0 +1,34 @@
+flowchart LR
+  push([git push]) --> build[Build]
+  build --> unit[Unit tests] & lint[Lint] & e2e[E2E tests]
+  unit & lint & e2e --> gate{All green?}
+  gate -->|yes| deploy[Deploy]
+  gate -->|no| fix[Fix & retry]
+  deploy --> prod[(Production)]
+
+scenario Green build
+  push -> build
+  build is active
+  wait 400ms
+  build is done
+  build -> unit, build -> lint, build -> e2e
+  unit, lint, e2e are active
+  wait 600ms
+  unit, lint, e2e are done
+  unit -> gate, lint -> gate, e2e -> gate
+  gate -> deploy : yes
+  deploy is active
+  deploy -> prod
+  prod, deploy are done
+  caption Shipped to production
+
+scenario Flaky E2E
+  push -> build
+  build is done
+  build -> unit, build -> e2e
+  unit is done
+  e2e is error
+  note e2e : timeout in checkout.spec.ts
+  e2e -> gate
+  gate -> fix : no
+  fix is warn

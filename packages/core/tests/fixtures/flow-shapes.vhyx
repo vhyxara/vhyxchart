@@ -1,0 +1,12 @@
+flowchart LR
+  a[Rect] --> b(Round) --- c([Stadium])
+  c -.-> d[[Subroutine]] ==> e[(Cylinder)]
+  e --o f((Circle)) --x g(((Double)))
+  g <--> h{Diamond} -->|label| i{{Hexagon}}
+  i --> j[/Lean right/] --> k[\Lean left\]
+  k --> l[/Trapezoid\] --> m[\Inverted/] --> n>Flag]
+  classDef hot fill:#f00,stroke:#900
+  class a hot
+  style b stroke-width:3px
+  linkStyle 0 stroke:#0a0
+  n --> n

@@ -1,0 +1,18 @@
+flowchart LR
+  agent([AI agent]) -->|GET| manifest[["/__agent__/manifest.json"]]
+  agent --> ui[Checkout UI]
+  ui --> confirm{Human confirms?}
+  confirm -->|yes| pay[make-payment]:::danger
+  confirm -->|no| stop[Stop]:::muted
+
+scenario Safe purchase
+  agent -> manifest : fetch contracts
+  manifest is done
+  note manifest : hmac-sha256 signature valid
+  agent -> ui : place-order
+  ui -> confirm
+  confirm is warn
+  note confirm : safetyLevel critical — ask the human
+  wait 800ms
+  confirm -> pay : yes
+  pay is done

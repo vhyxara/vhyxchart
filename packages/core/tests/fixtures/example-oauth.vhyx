@@ -1,0 +1,19 @@
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant App
+  participant IdP as Identity provider
+  database DB
+  U->>App: Click "Sign in"
+  App->>IdP: Redirect /authorize
+  IdP->>U: Login page
+  U->>IdP: Credentials
+  alt valid
+    IdP-->>App: code
+    App->>+IdP: POST /token
+    IdP-->>-App: access_token
+    App->>DB: upsert user
+    App-->>U: Signed in
+  else invalid
+    IdP-->>U: Try again
+  end

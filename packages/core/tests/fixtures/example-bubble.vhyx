@@ -1,0 +1,27 @@
+array Bubble sort
+  values 5 1 4 2 8
+  pointer i 4
+  compare 0 1
+  swap 0 1
+  compare 1 2
+  swap 1 2
+  compare 2 3
+  swap 2 3
+  compare 3 4
+  mark 4 done
+  pointer i 3
+  compare 0 1
+  compare 1 2
+  swap 1 2
+  compare 2 3
+  mark 3 done
+  pointer i 2
+  compare 0 1
+  compare 1 2
+  mark 2 done
+  pointer i 1
+  compare 0 1
+  mark 1 done
+  mark 0 done
+  pointer i none
+  note "Sorted — the largest value bubbled up each pass"
