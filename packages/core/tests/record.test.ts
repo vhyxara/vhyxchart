@@ -44,6 +44,8 @@ function record(text: string): Record<string, string> {
   for (const theme of ['light', 'dark', 'auto'] as const) out[`svg ${theme}`] = both(index.renderSvg(diagram, lay, { id: 'r', theme }));
   out['svg 16:9 bare'] = both(index.renderSvg(diagram, lay, { id: 'r', aspect: 16 / 9, background: false }));
   for (let i = 0; i <= 10; i++) out[`frame ${i}`] = both(index.renderSvg(diagram, lay, { id: 'r', frame: index.frameAt(tl, (tl.duration * i) / 10) }));
+  // The middle of every step, so that no caption or state is missed between the even samples.
+  tl.steps.forEach((step, i) => (out[`step ${i}`] = both(index.renderSvg(diagram, lay, { id: 'r', frame: index.frameAt(tl, (step.start + step.end) / 2) }))));
   out['animated'] = both(index.renderAnimatedSvg(diagram, { id: 'r' }));
   out['animated all, light'] = both(index.renderAnimatedSvg(diagram, { id: 'r', scenario: 'all', theme: 'light' }));
   out['render()'] = both(index.render(text, { id: 'r' }).svg);

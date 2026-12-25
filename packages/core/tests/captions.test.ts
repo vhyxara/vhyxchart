@@ -70,7 +70,7 @@ describe('playback captions', () => {
 
   it('say every kind of step without words of its own as the studio does', () => {
     expect(captions('flowchart\n  a[A] --> b[B]\n  scenario s\n    a is error\n    a, b are warn\n    b is skipped\n    a is idle\n    a, b are idle\n    highlight a\n    highlight a, b\n    wait 800ms\n    wait 1s\n    reset')).toEqual([
-      'A is failed', 'A, B are warning', 'B is skipped', 'A is back to normal', 'A, B are back to normal', 'A lights up', 'A, B light up', 'Wait 0.8 s', 'Wait 1.0 s', 'Everything back to normal',
+      'A failed', 'A, B are warning', 'B is skipped', 'A is back to normal', 'A, B are back to normal', 'A lights up', 'A, B light up', 'Wait 0.8 s', 'Wait 1.0 s', 'Everything back to normal',
     ]);
   });
 

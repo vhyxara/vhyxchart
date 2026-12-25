@@ -13,6 +13,16 @@ frame 7: 7a965655c4fd4497 css:22f9a16ddfe821ef
 frame 8: 7a965655c4fd4497 css:22f9a16ddfe821ef
 frame 9: 3502f539aeeb8d41 css:22f9a16ddfe821ef
 frame 10: fe7e7ff10e6b1cb3 css:22f9a16ddfe821ef
+step 0: 00f7937d8910f3e6 css:22f9a16ddfe821ef
+step 1: c14183005f4c3e7e css:22f9a16ddfe821ef
+step 2: 110a64a4f8214ab9 css:22f9a16ddfe821ef
+step 3: 5a4f789ee85aa338 css:22f9a16ddfe821ef
+step 4: 04b588921f589769 css:22f9a16ddfe821ef
+step 5: 99515e1494217ad8 css:22f9a16ddfe821ef
+step 6: 7a965655c4fd4497 css:22f9a16ddfe821ef
+step 7: 7a965655c4fd4497 css:22f9a16ddfe821ef
+step 8: 606a4edc1ef736e0 css:22f9a16ddfe821ef
+step 9: df35ea5f1cd54c2e css:22f9a16ddfe821ef
 animated: 9e0e5d9181884049 css:22f9a16ddfe821ef
 animated all, light: 9e0e5d9181884049 css:22f9a16ddfe821ef
 render(): 72f4a82342143ec3 css:22f9a16ddfe821ef

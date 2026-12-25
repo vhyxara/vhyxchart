@@ -126,7 +126,7 @@ export function htmlFile(file: string, flags: Args['flags'], io: Io = defaultIo)
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title.replace(/</g, '&lt;')}</title>
-<style>body{margin:0;padding:24px;font-family:system-ui,sans-serif;background:#fff;color:#0f172a}@media (prefers-color-scheme:dark){body{background:#0b1120;color:#f9fafb}}</style>
+<style>body{margin:0;padding:24px;font-family:system-ui,sans-serif;background:#fff;color:#0f172a}@media (prefers-color-scheme:dark){body{background:#0a0a0a;color:#f9fafb}}</style>
 </head><body>
 <vhyx-chart theme="${t}">${escaped}</vhyx-chart>
 <script>${globalBundle()}</script>

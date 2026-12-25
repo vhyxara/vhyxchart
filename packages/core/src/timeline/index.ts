@@ -95,7 +95,11 @@ function describe(step: Step, name: (id: string) => string): string {
     case 'travel':
       return `${name(step.from)} → ${name(step.to)}${step.label ? `: ${step.label}` : ''}`;
     case 'state':
-      return `${step.nodes.map(name).join(', ')} ${step.nodes.length > 1 ? 'are' : 'is'} ${SAID[step.state]}`;
+      {
+      // "failed" is something that happened, so it takes no "is".
+      const verb = step.state === 'error' ? '' : step.nodes.length > 1 ? 'are ' : 'is ';
+      return `${step.nodes.map(name).join(', ')} ${verb}${SAID[step.state]}`;
+    }
     case 'pulse':
       return `${step.nodes.map(name).join(', ')} ${step.nodes.length > 1 ? 'light' : 'lights'} up`;
     case 'note':

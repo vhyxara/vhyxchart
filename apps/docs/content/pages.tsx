@@ -288,7 +288,8 @@ const source = traceArray('Bubble sort', [5, 1, 4, 2, 8], (a) => {
         <Code>{`.vc {
   --vc-node-fill: var(--vhyx-color-surface);   /* e.g. map to VhyxUI tokens */
   --vc-node-stroke: var(--vhyx-color-border);
-  --vc-blue: var(--vhyx-color-info);
+  --vc-active: var(--vhyx-color-info);
+  --vc-active-soft: var(--vhyx-color-info-subtle);
   --vc-token: var(--vhyx-color-accent);
 }`}</Code>
       </>

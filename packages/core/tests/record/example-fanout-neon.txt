@@ -13,6 +13,11 @@ frame 7: a5dd9086156b3357 css:22e57b2be45af77e
 frame 8: dd54734a1852cdc3 css:22e57b2be45af77e
 frame 9: dd54734a1852cdc3 css:22e57b2be45af77e
 frame 10: dd54734a1852cdc3 css:22e57b2be45af77e
+step 0: 7fb09d4cc694f4e4 css:22e57b2be45af77e
+step 1: d2fc5d245ff6c044 css:22e57b2be45af77e
+step 2: 73115e4d6f370cfc css:22e57b2be45af77e
+step 3: 856f3298604b81bf css:22e57b2be45af77e
+step 4: dd54734a1852cdc3 css:22e57b2be45af77e
 animated: 3832cd323ba4a18a css:22e57b2be45af77e
 animated all, light: 3832cd323ba4a18a css:22e57b2be45af77e
 render(): 3ff2e1449c4af46d css:22e57b2be45af77e
