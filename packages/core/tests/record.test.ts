@@ -29,7 +29,9 @@ const sources = readdirSync(dir)
 
 const hash = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
 /** Markup and stylesheet apart, so that a change shows which of the two moved. */
-const both = (svg: string): string => {
+const both = (raw: string): string => {
+  // Players number their ids in the order they are made, which is not part of the drawing.
+  const svg = raw.replace(/vcp\d+/g, 'vcp');
   const css = svg.match(/<style>[\s\S]*?<\/style>/g)?.join('') ?? '';
   return `${hash(svg.replace(/<style>[\s\S]*?<\/style>/g, ''))} css:${hash(css)}`;
 };
