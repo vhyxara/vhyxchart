@@ -4,7 +4,7 @@ import { routeToPath, pointAt, smoothRoute, type Point, type Route, type Rect } 
 import { layoutGroups } from './groups.js';
 import { isotonic } from './isotonic.js';
 import { isBoxShape, lookBox, CLASSIC_SIZES } from './look-box.js';
-import { layoutNeon, neonNodeSize } from './neon.js';
+import { layoutNeon, neonNodeSize } from '../looks/neon/layout.js';
 import type { FlowLayout, LaidOutEdge, LaidOutNode } from './types.js';
 
 /** Layout constants shared with the renderer. */

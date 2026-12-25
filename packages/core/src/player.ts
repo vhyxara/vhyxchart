@@ -6,7 +6,7 @@ import type { Layout } from './layout/types.js';
 import { compileTimeline, frameAt, type Frame, type Timeline } from './timeline/index.js';
 import { hashId, renderDynamic, renderSvg } from './render/svg.js';
 import { renderAnimatedSvg } from './render/animate.js';
-import { neonEdgeLevel, neonNodeLevel, type GlowChannel } from './render/neon.js';
+import { neonEdgeLevel, neonNodeLevel, type GlowChannel } from './looks/neon/render.js';
 
 /**
  * Player control icons: the Vhyxara media drawings (play, pause, skip-back, skip-forward from @vhyxui/icons),

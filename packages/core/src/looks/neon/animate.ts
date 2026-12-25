@@ -3,12 +3,12 @@
  * at the moments where it changes, through the same functions the player uses,
  * and written as SMIL key frames.
  */
-import type { Diagram } from '../model.js';
-import type { FlowLayout } from '../layout/types.js';
-import { easeInOut, frameAt, GLOW, type Frame, type Timeline } from '../timeline/index.js';
-import { neonSpace } from '../layout/neon.js';
-import { neonEdgeColor, neonEdgeLevel, neonNodeLevel, neonToken, type GlowChannel } from './neon.js';
-import { emptyFrame, renderDynamic, type RenderHooks } from './svg.js';
+import type { Diagram } from '../../model.js';
+import type { FlowLayout } from '../../layout/types.js';
+import { easeInOut, frameAt, GLOW, type Frame, type Timeline } from '../../timeline/index.js';
+import { neonSpace } from './layout.js';
+import { neonEdgeColor, neonEdgeLevel, neonNodeLevel, neonToken, type GlowChannel } from './render.js';
+import { emptyFrame, renderDynamic, type RenderHooks } from '../../render/svg.js';
 
 /** Time just after a moment, where a value that jumps has its new value. */
 const AFTER = 0.01;

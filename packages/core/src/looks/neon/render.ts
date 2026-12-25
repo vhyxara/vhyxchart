@@ -7,16 +7,16 @@
  * Every filter gives its area in drawing units: a filter sized from the
  * bounding box of a straight line has no area and would hide the line.
  */
-import type { EdgeHead, FlowDiagram, NodeState, Step } from '../model.js';
-import type { FlowLayout, LaidOutEdge, LaidOutNode } from '../layout/types.js';
-import { pointAt, reverseRoute, routeToPath, trimEnd, type Route } from '../layout/geometry.js';
-import { isBoxShape, lookBox, NEON_SIZES } from '../layout/look-box.js';
-import { NEON, neonSpace, TITLE_ICON_GAP } from '../layout/neon.js';
-import { TITLE_DROP } from '../layout/neon-frames.js';
-import { measure } from '../layout/text.js';
-import { groupLook, iconMarkup, neonColor, NEON_ACCENTS } from '../look.js';
-import type { Frame } from '../timeline/index.js';
-import { esc, notePosition, shapeMarkup, styleDecl, textBlock, type RenderHooks } from './svg.js';
+import type { EdgeHead, FlowDiagram, NodeState, Step } from '../../model.js';
+import type { FlowLayout, LaidOutEdge, LaidOutNode } from '../../layout/types.js';
+import { pointAt, reverseRoute, routeToPath, trimEnd, type Route } from '../../layout/geometry.js';
+import { isBoxShape, lookBox, NEON_SIZES } from '../../layout/look-box.js';
+import { NEON, neonSpace, TITLE_ICON_GAP } from './layout.js';
+import { TITLE_DROP } from './frames.js';
+import { measure } from '../../layout/text.js';
+import { groupLook, iconMarkup, neonColor, NEON_ACCENTS } from '../../icons/values.js';
+import type { Frame } from '../../timeline/index.js';
+import { esc, notePosition, shapeMarkup, styleDecl, textBlock, type RenderHooks } from '../../render/svg.js';
 
 const n2 = (x: number): string => String(Math.round(x * 100) / 100);
 const n3 = (x: number): string => String(Math.round(x * 1000) / 1000);

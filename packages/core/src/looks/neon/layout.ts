@@ -5,16 +5,16 @@
  * same and share an end run along one trunk. With groups, `neon-groups.ts` then
  * places everything so that each frame holds only its own.
  */
-import type { FlowDiagram, FlowEdge, NodeShape } from '../model.js';
-import { groupLook, neonColor } from '../look.js';
-import { pointAt, roundedRoute, routeToPath, trimEnd, type Point, type Rect, type Route } from './geometry.js';
-import { isotonic } from './isotonic.js';
-import type { VNode } from './layered.js';
-import { isBoxShape, lookBox, NEON_SIZES } from './look-box.js';
-import { assignLineGroups, frameRoom, framesOf, mainFlow, placeGroups, straightenLongLines, type Frames } from './neon-groups.js';
-import { frameRects, titleSpot, TITLE_SIDE } from './neon-frames.js';
-import { lineWidth, measure } from './text.js';
-import type { FlowLayout, LaidOutEdge, LaidOutNode } from './types.js';
+import type { FlowDiagram, FlowEdge, NodeShape } from '../../model.js';
+import { groupLook, neonColor } from '../../icons/values.js';
+import { pointAt, roundedRoute, routeToPath, trimEnd, type Point, type Rect, type Route } from '../../layout/geometry.js';
+import { isotonic } from '../../layout/isotonic.js';
+import type { VNode } from '../../layout/layered.js';
+import { isBoxShape, lookBox, NEON_SIZES } from '../../layout/look-box.js';
+import { assignLineGroups, frameRoom, framesOf, mainFlow, placeGroups, straightenLongLines, type Frames } from './groups.js';
+import { frameRects, titleSpot, TITLE_SIDE } from './frames.js';
+import { lineWidth, measure } from '../../layout/text.js';
+import type { FlowLayout, LaidOutEdge, LaidOutNode } from '../../layout/types.js';
 
 /** Layout numbers, taken from a reference drawing 1672 units wide. */
 export const NEON = {

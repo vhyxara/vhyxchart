@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parse, layout, renderSvg, renderAnimatedSvg, compileTimeline, frameAt, viewHeight, lineWidth } from '../src/index.js';
-import { ICONS } from '../src/icons.generated.js';
+import { ICONS } from '../src/icons/drawings.generated.js';
 import { lookBox } from '../src/layout/look-box.js';
 import type { FlowDiagram, FlowLayout, LaidOutEdge, Rect } from '../src/index.js';
 

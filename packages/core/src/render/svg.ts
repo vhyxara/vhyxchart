@@ -5,7 +5,7 @@ import { measure } from '../layout/text.js';
 import type { Frame } from '../timeline/index.js';
 import { baseCss, BUILTIN_CLASSES } from './theme.js';
 import { classicLookCss, classicLookNode } from './look.js';
-import { neonCss, renderNeonDynamic, renderNeonStructure } from './neon.js';
+import { neonCss, renderNeonDynamic, renderNeonStructure } from '../looks/neon/render.js';
 
 /** Options for {@link renderSvg}. */
 export interface RenderOptions {

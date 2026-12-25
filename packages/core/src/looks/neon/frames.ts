@@ -1,7 +1,7 @@
 /** The frames of a `look: neon` diagram with groups, and where each title goes. */
-import { sampleRoute, type Point, type Rect } from './geometry.js';
-import { innermost, type FrameRules, type Frames } from './neon-groups.js';
-import type { LaidOutEdge, LaidOutGroup, LaidOutNode } from './types.js';
+import { sampleRoute, type Point, type Rect } from '../../layout/geometry.js';
+import { innermost, type FrameRules, type Frames } from './groups.js';
+import type { LaidOutEdge, LaidOutGroup, LaidOutNode } from '../../layout/types.js';
 
 /** The title is centred this far below the top of its frame, and starts at least this far from its sides. */
 export const TITLE_DROP = 24;

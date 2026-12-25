@@ -3,8 +3,8 @@
  * `classDef` / `class` / `style` lines. Only listed values or hex colours are
  * accepted, so nothing else from the source can reach the SVG through them.
  */
-import { ICONS } from './icons.generated.js';
-import type { FlowNode, NodeSizeName } from './model.js';
+import { ICONS } from './drawings.generated.js';
+import type { FlowNode, NodeSizeName } from '../model.js';
 
 /** The look keys, in the order they are applied. */
 export const LOOK_KEYS = ['icon', 'badge', 'size', 'accent'] as const;

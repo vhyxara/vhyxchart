@@ -3,7 +3,7 @@ import type { ArrayLayout, FlowLayout, Layout, SequenceLayout } from '../layout/
 import { layout as computeLayout } from '../layout/index.js';
 import { compileTimeline, type Timeline, type TimedAction } from '../timeline/index.js';
 import { emptyFrame, esc, renderDynamic, renderSvg, shapeMarkup, type RenderHooks } from './svg.js';
-import { neonParts } from './neon-animate.js';
+import { neonParts } from '../looks/neon/animate.js';
 
 /** Options for {@link renderAnimatedSvg}. */
 export interface AnimatedSvgOptions {

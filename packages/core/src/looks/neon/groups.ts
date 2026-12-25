@@ -8,8 +8,8 @@
  * after a" and follows that order, so the rules can always be met. Within them,
  * boxes move as close as they can to the boxes they connect to.
  */
-import type { FlowDiagram, FlowGroup } from '../model.js';
-import type { VNode } from './layered.js';
+import type { FlowDiagram, FlowGroup } from '../../model.js';
+import type { VNode } from '../../layout/layered.js';
 
 export interface FrameRules {
   /** Space inside a frame around its contents. */

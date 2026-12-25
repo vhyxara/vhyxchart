@@ -16,7 +16,7 @@ import type {
 import { Diagnostics, normaliseLabel, splitIds, unquote, type SourceLine } from './common.js';
 import { parseStepBlock } from './steps.js';
 import { inOrder, trimmed, type DeclarationPosition, type FlowPositions, type Range, type StatementKind, type StepBlockPosition } from './positions.js';
-import { isLookKey, lookHint, lookValue, LOOK_KEYS, type LookKey } from '../look.js';
+import { isLookKey, lookHint, lookValue, LOOK_KEYS, type LookKey } from '../icons/values.js';
 
 interface NodeRef {
   id: string;

@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { parse, layout, render, renderSvg, renderAnimatedSvg, compileTimeline, frameAt, pointAt, ChartErrorCode } from '../src/index.js';
 import type { FlowDiagram, FlowLayout, LaidOutEdge, Point, Route } from '../src/index.js';
 import { createPlayer } from '../src/browser.js';
-import { ICONS } from '../src/icons.generated.js';
+import { ICONS } from '../src/icons/drawings.generated.js';
 
 const flow = (source: string): { d: FlowDiagram; l: FlowLayout; warnings: Array<[number, string]> } => {
   const { diagram, diagnostics } = parse(source);
