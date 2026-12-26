@@ -6,18 +6,18 @@ seek 5: 600.00
 seek 6: 600.00
 seek 7: 600.00
 seek 8: 600.00
-playing 0: 600.00
-playing 1: 600.00
-playing 2: 600.00
-playing 3: 600.00
-playing 4: 600.00
-playing 5: 600.00
-playing 6: 600.00
-playing 7: 600.00
-playing 8: 600.00
-playing 9: 600.00
-playing 10: 600.00
-playing 11: 600.00
-just swiped: 600.00
-later: 600.00
-reduced motion: 600.00
+playing 0: 18.00
+playing 1: 36.00
+playing 2: 54.00
+playing 3: 72.00
+playing 4: 90.00
+playing 5: 108.00
+playing 6: 126.00
+playing 7: 129.60
+playing 8: 133.20
+playing 9: 151.20
+playing 10: 169.20
+playing 11: 187.20
+just swiped: 187.20
+later: 205.20
+reduced motion: 320.20

@@ -156,6 +156,7 @@ describe('the player', () => {
     }
     player.seek(0);
     player.play();
+    left = 0; // so that the easing towards the moving part shows
     for (let i = 0; i < 12; i++) {
       run(5);
       at(`playing ${i}`);
