@@ -15,3 +15,6 @@ Changed
 - Captions use box names and everyday words ("Auth failed").
 - Theme the active state with `--vc-active` and `--vc-active-soft`.
 - Packages no longer ship source maps.
+
+Fixed
+- The player button is labelled "Play" again when a story ends.
