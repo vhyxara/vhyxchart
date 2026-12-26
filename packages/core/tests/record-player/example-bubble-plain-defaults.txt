@@ -1,0 +1,33 @@
+mounted: 3627e48657e433bf playing=true time=0 scenario=0 controls=true events=e3b0c44298fc1c14
+run 0: 5cdd9b44edf7a15f playing=true time=66 scenario=0 controls=true events=e3b0c44298fc1c14
+run 1: 644576de85d1e849 playing=true time=566 scenario=0 controls=true events=e3b0c44298fc1c14
+run 2: ebf096563b7f5c1d playing=true time=2066 scenario=0 controls=true events=e3b0c44298fc1c14
+run 3: 304f36619a7571ff playing=true time=7066 scenario=0 controls=true events=e3b0c44298fc1c14
+run 4: 591376dc2c94a35d playing=true time=5650 scenario=0 controls=true events=e3b0c44298fc1c14
+play button: b1463697279236ac playing=false time=5650 scenario=0 controls=true events=0d69fa0998142558
+after play button: b1463697279236ac playing=false time=5650 scenario=0 controls=true events=0d69fa0998142558
+fastest speed: 496761498363addc playing=false time=5650 scenario=0 controls=true events=0d69fa0998142558
+key  : e3450a1d921cb99e playing=true time=5782 scenario=0 controls=true events=a30a0581287bddd4
+key ArrowRight: 59bbb8841269317f playing=false time=5910 scenario=0 controls=true events=728f95e52d827471
+key ArrowRight: 8bff8c8036b7ec4f playing=false time=6290 scenario=0 controls=true events=9996834b8c84a4e9
+key ArrowLeft: 59bbb8841269317f playing=false time=5910 scenario=0 controls=true events=8d2dc8791c040c0f
+key k: de09e7d0856d50e5 playing=true time=6042 scenario=0 controls=true events=198df9efd79c278a
+key l: 8bff8c8036b7ec4f playing=false time=6290 scenario=0 controls=true events=4783875516cb2de2
+key j: 59bbb8841269317f playing=false time=5910 scenario=0 controls=true events=f46754eca2bac936
+key c: 075e9909f0ff3a96 playing=false time=5910 scenario=0 controls=false events=fdea8eb4c31995a2
+key c: 59bbb8841269317f playing=false time=5910 scenario=0 controls=true events=efc013c8710b57ae
+key Home: d545fed1a49c9fd7 playing=false time=0 scenario=0 controls=true events=0f5afd4d323552ee
+key x: d545fed1a49c9fd7 playing=false time=0 scenario=0 controls=true events=0f5afd4d323552ee
+restart button: c08bbd315f8caada playing=true time=232 scenario=0 controls=true events=736dee4def8ad780
+back button: d545fed1a49c9fd7 playing=false time=0 scenario=0 controls=true events=b12d154e3e5970fd
+next button: 32a53d58c1ae8ac9 playing=false time=380 scenario=0 controls=true events=3ce4538f225b5954
+scrubbed: 958bb559032e516b playing=false time=7500 scenario=0 controls=true events=721cb7eb10fb4447
+switch: 2571b4b4aee4bd6f playing=false time=7500 scenario=0 controls=false events=2aabf2f746410ca8
+controls off: 2571b4b4aee4bd6f playing=false time=7500 scenario=0 controls=false events=28d91dcd113aa32e
+toggled: 00a2fd2f49492549 playing=true time=7832 scenario=0 controls=false events=86b8b853bd510829
+seek before the start: a5e36632ac3150d6 playing=true time=0 scenario=0 controls=false events=854934397d8f238d
+seek past the end: 0c94f4d266f87a40 playing=true time=15000 scenario=0 controls=false events=79b0d004c9b2ce57
+new source with an error: dabf599bf33c5824 playing=true time=116 scenario=0 controls=false events=fdf9aa6b232af18b
+old source again: e80426b381ed941f playing=true time=116 scenario=0 controls=false events=dbbf072f29e2347d
+toSvg: 0a51c3c076092446 26fe5f4084ce84f5
+destroyed: e3b0c44298fc1c14 playing=false time=116 scenario=0 controls=false events=8dbe48fde08db183
