@@ -1,6 +1,7 @@
 import type { Diagnostic } from './errors.js';
 import type { Diagram } from './model.js';
 import { parse } from './parser/index.js';
+import { missingLook } from './looks/slot.js';
 import { layout } from './layout/index.js';
 import type { Layout } from './layout/types.js';
 import { renderSvg, type RenderOptions } from './render/svg.js';
@@ -22,10 +23,13 @@ export interface RenderResult {
  * const { svg } = render('flowchart LR\n  A --> B', { animated: true });
  */
 export function render(source: string, options: RenderOptions & { animated?: boolean } = {}): RenderResult {
-  const { diagram, diagnostics } = parse(source);
+  const parsed = parse(source);
+  const { diagram } = parsed;
+  const missing = missingLook(diagram);
+  const diagnostics = missing ? [...parsed.diagnostics, missing] : parsed.diagnostics;
   const l = layout(diagram);
   const svg = options.animated
-    ? renderAnimatedSvg(diagram, { ...(options.theme ? { theme: options.theme } : {}), ...(options.id ? { id: options.id } : {}) })
+    ? renderAnimatedSvg(diagram, { ...(options.theme ? { theme: options.theme } : {}), ...(options.id ? { id: options.id } : {}), ...(options.aspect !== undefined ? { aspect: options.aspect } : {}) })
     : renderSvg(diagram, l, options);
   return { svg, diagram, layout: l, diagnostics };
 }

@@ -99,7 +99,7 @@ pnpm add -D @vhyxchart/cli       # render .vhyx / README.md to animated SVG`}</C
             <tr><td>Play / pause / step / scrub</td><td><CheckIcon title="Yes" /></td><td><XIcon title="No" /></td><td><XIcon title="No" /></td><td><XIcon title="No" /></td></tr>
             <tr><td>Animated SVG that plays on GitHub</td><td><CheckIcon title="Yes" /></td><td><XIcon title="No" /></td><td><XIcon title="No" /></td><td>GIF</td></tr>
             <tr><td>Line-accurate errors with fixes</td><td><CheckIcon title="Yes" /></td><td>partial</td><td>partial</td><td>—</td></tr>
-            <tr><td>Size (browser bundle, gzip)</td><td>~30 KB</td><td>hundreds of KB</td><td>server-side</td><td>—</td></tr>
+            <tr><td>Size (browser bundle, gzip)</td><td>~45 KB</td><td>hundreds of KB</td><td>server-side</td><td>—</td></tr>
           </tbody>
         </table>
         <h2 id="model">The model</h2>
@@ -272,7 +272,7 @@ const source = traceArray('Bubble sort', [5, 1, 4, 2, 8], (a) => {
     slug: 'styling',
     title: 'Styling & themes',
     description: 'Themes, classes, CSS variables.',
-    toc: [{ id: 'classes', label: 'Classes' }, { id: 'themes', label: 'Themes' }, { id: 'css', label: 'CSS variables' }],
+    toc: [{ id: 'classes', label: 'Classes' }, { id: 'themes', label: 'Themes' }, { id: 'css', label: 'CSS variables' }, { id: 'neon', label: 'Neon look' }],
     body: () => (
       <>
         <h1>Styling & themes</h1>
@@ -285,12 +285,24 @@ const source = traceArray('Bubble sort', [5, 1, 4, 2, 8], (a) => {
         <h2 id="themes">Themes</h2>
         <p><code>theme: auto</code> (default) follows the OS, and also <code>data-theme=&quot;dark&quot;</code> or <code>.dark</code> on the page. Force with <code>light</code> / <code>dark</code>.</p>
         <h2 id="css">CSS variables</h2>
-        <Code>{`.vc {
-  --vc-node-fill: var(--vhyx-color-surface);   /* e.g. map to VhyxUI tokens */
-  --vc-node-stroke: var(--vhyx-color-border);
-  --vc-blue: var(--vhyx-color-info);
-  --vc-token: var(--vhyx-color-accent);
+        <p>Each drawing carries its own stylesheet, so a rule on your page needs <code>!important</code> to replace a variable. Neon drawings have colours of their own, which <code>:not(.vc-neon)</code> leaves alone.</p>
+        <Code>{`.vc:not(.vc-neon) {
+  --vc-node-fill: var(--vhyx-color-surface) !important;   /* e.g. map to VhyxUI tokens */
+  --vc-node-stroke: var(--vhyx-color-border) !important;
+  --vc-active: var(--vhyx-color-info) !important;
+  --vc-active-soft: var(--vhyx-color-info-subtle) !important;
+  --vc-token: var(--vhyx-color-accent) !important;
 }`}</Code>
+        <h2 id="neon">Neon look</h2>
+        <p><code>look: neon</code> in the settings block of a flowchart draws it with glowing lines on a dark canvas. The script-tag bundle, the CLI and the VS Code extension include it. In your own bundle, register it once before the first drawing, in every place that draws (page, worker, server):</p>
+        <Code>{`import { neon, registerLook } from '@vhyxchart/core/neon';   // React: '@vhyxchart/react/neon'
+registerLook(neon);`}</Code>
+        <Code>{`---
+look: neon
+---
+flowchart LR
+  a[App] --> b[API]`}</Code>
+        <p>Without that call the diagram is drawn plain, with a warning in the console and in <code>diagnostics</code>.</p>
       </>
     ),
   },
@@ -336,7 +348,7 @@ npx vhyxchart check README.src.md docs/**/*.vhyx`}</Code>
         <p><strong>Cursor, VSCodium, Windsurf:</strong> open the Extensions view and search for <strong>VhyxChart</strong>, or install from <a href="https://open-vsx.org/extension/vhyxara/vhyxchart-vscode">Open VSX</a>.</p>
         <p>To build it from source instead:</p>
         <Code>{`pnpm --filter vhyxchart-vscode package
-code --install-extension packages/vscode/vhyxchart-vscode-0.1.1.vsix`}</Code>
+code --install-extension packages/vscode/vhyxchart-vscode-0.2.0.vsix`}</Code>
       </>
     ),
   },
@@ -349,6 +361,7 @@ code --install-extension packages/vscode/vhyxchart-vscode-0.1.1.vsix`}</Code>
       <>
         <h1>React</h1>
         <h2 id="component">Component</h2>
+        <p>For <code>look: neon</code> diagrams, add <code>import {'{ neon, registerLook }'} from &apos;@vhyxchart/react/neon&apos;</code> and call <code>registerLook(neon)</code> once. Do it in a client module for <code>&lt;VhyxChart&gt;</code>, and in the server module for <code>&lt;VhyxChartStatic&gt;</code>.</p>
         <Code>{`import { VhyxChart } from '@vhyxchart/react';
 
 <VhyxChart theme="dark" onReady={(player) => player.play()}>{\`
@@ -383,7 +396,7 @@ code --install-extension packages/vscode/vhyxchart-vscode-0.1.1.vsix`}</Code>
         </table>
         <p>Keyboard: <code>Space</code> plays or pauses, <code>←</code>/<code>→</code> step, <code>C</code> shows or hides the controller.</p>
         <h2 id="styling">Styling and layout</h2>
-        <p>Theme with CSS variables on <code>.vc-player</code> (or any ancestor), or override parts with <code>classNames</code> and <code>styles</code>.</p>
+        <p>Theme with CSS variables on <code>.vc-player</code>, or override parts with <code>classNames</code> and <code>styles</code>. A rule in your stylesheet needs <code>!important</code> to replace a variable.</p>
         <Demo
           source={DEMO}
           layout="plain"
@@ -399,9 +412,9 @@ code --install-extension packages/vscode/vhyxchart-vscode-0.1.1.vsix`}</Code>
 />`}
         />
         <Code>{`.vc-player {
-  --vc-accent: #0ea5e9;   /* play button, progress, active states */
-  --vc-radius: 12px;
-  --vc-font: 'Inter', sans-serif;
+  --vc-accent: #0ea5e9 !important;   /* play button, progress, active states */
+  --vc-radius: 12px !important;
+  --vc-font: 'Inter', sans-serif !important;
 }`}</Code>
         <h2 id="hook">Custom controls (headless)</h2>
         <Code>{`const { ref, player, state } = useVhyxChart(source, { controls: false, controlsToggle: false });

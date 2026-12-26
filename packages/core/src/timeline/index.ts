@@ -4,7 +4,8 @@ import type { CellValue, Diagram, FlowDiagram, NodeState, Step } from '../model.
 export type Action =
   | { kind: 'travel'; edgeId: string; reverse: boolean; label?: string }
   | { kind: 'state'; node: string; state: NodeState }
-  | { kind: 'pulse'; node: string }
+  /** `arrival`: the glow a move gives the box it arrives at, not a highlight asked for. */
+  | { kind: 'pulse'; node: string; arrival?: true }
   | { kind: 'note'; target?: string; text: string }
   | { kind: 'caption'; text: string }
   | { kind: 'reset' }
@@ -41,6 +42,8 @@ export interface Timeline {
   steps: TimelineStep[];
   /** Initial array values (array diagrams). */
   initialValues: CellValue[];
+  /** The diagram's speed, for effects timed in milliseconds at speed 1. */
+  speed?: number;
 }
 
 const BASE = {
@@ -56,6 +59,9 @@ const BASE = {
   pointer: 380,
 };
 
+/** How fast a travelled edge lights up and then fades to half, in ms at speed 1. */
+export const GLOW = { edgeRise: 150, edgeFall: 300 } as const;
+
 function edgeFor(d: FlowDiagram, from: string, to: string): { id: string; reverse: boolean } | null {
   const forward = d.edges.find((e) => e.from === from && e.to === to);
   if (forward) return { id: forward.id, reverse: false };
@@ -63,24 +69,49 @@ function edgeFor(d: FlowDiagram, from: string, to: string): { id: string; revers
   return back ? { id: back.id, reverse: true } : null;
 }
 
-function describe(step: Step): string {
+/**
+ * What a person reads for an id: the name written on the box, group or
+ * participant, on one line and in full. Two that share a name read alike; the
+ * lit box or line shows which is meant. The start and end marks of a state
+ * diagram are "start" and "end"; an id the diagram does not know stays as it is.
+ */
+function names(d: Diagram): (id: string) => string {
+  const shown = new Map<string, string>();
+  if (d.kind === 'flow') {
+    for (const n of d.nodes) shown.set(n.id, n.shape === 'start' || n.shape === 'end' ? n.shape : n.label);
+    for (const g of d.groups) if (!shown.has(g.id)) shown.set(g.id, g.label);
+  } else if (d.kind === 'sequence') {
+    for (const p of d.participants) shown.set(p.id, p.label);
+  }
+  return (id) => shown.get(id)?.replace(/\s+/g, ' ').trim() || id;
+}
+
+/** A state in everyday words. */
+const SAID: Record<NodeState, string> = { active: 'working', done: 'done', error: 'failed', warn: 'warning', skipped: 'skipped', idle: 'back to normal' };
+
+/** The caption of a step that has no text of its own. */
+function describe(step: Step, name: (id: string) => string): string {
   switch (step.kind) {
     case 'travel':
-      return `${step.from} → ${step.to}${step.label ? `: ${step.label}` : ''}`;
+      return `${name(step.from)} → ${name(step.to)}${step.label ? `: ${step.label}` : ''}`;
     case 'state':
-      return `${step.nodes.join(', ')} ${step.nodes.length > 1 ? 'are' : 'is'} ${step.state}`;
+      {
+      // "failed" is something that happened, so it takes no "is".
+      const verb = step.state === 'error' ? '' : step.nodes.length > 1 ? 'are ' : 'is ';
+      return `${step.nodes.map(name).join(', ')} ${verb}${SAID[step.state]}`;
+    }
     case 'pulse':
-      return `highlight ${step.nodes.join(', ')}`;
+      return `${step.nodes.map(name).join(', ')} ${step.nodes.length > 1 ? 'light' : 'lights'} up`;
     case 'note':
       return step.text;
     case 'caption':
       return step.text;
     case 'wait':
-      return `wait ${step.ms}ms`;
+      return `Wait ${(Math.round(step.ms / 100) / 10).toFixed(1)} s`;
     case 'reset':
-      return 'reset';
+      return 'Everything back to normal';
     case 'parallel':
-      return step.steps.map(describe).join(' · ');
+      return step.steps.map((s) => describe(s, name)).join(' · ');
     case 'compare':
       return `compare [${step.i}] and [${step.j}]`;
     case 'swap':
@@ -110,6 +141,7 @@ export function compileTimeline(diagram: Diagram, scenarioIndex = 0): Timeline {
   const travel = scale(diagram.config.travelMs);
   const actions: TimedAction[] = [];
   const steps: TimelineStep[] = [];
+  const name = names(diagram);
 
   if (diagram.kind === 'sequence') {
     const waits = new Map<number, number>();
@@ -142,7 +174,7 @@ export function compileTimeline(diagram: Diagram, scenarioIndex = 0): Timeline {
         }
         longest = Math.max(longest, bt - t);
       }
-      steps.push({ start: t, end: t + longest, label: group.map(({ x }) => `${x.from} → ${x.to}${x.label ? `: ${x.label}` : ''}`).join(' · '), line: m.line });
+      steps.push({ start: t, end: t + longest, label: group.map(({ x }) => `${name(x.from)} → ${name(x.to)}${x.label ? `: ${x.label}` : ''}`).join(' · '), line: m.line });
       t += longest;
     });
     t += waits.get(diagram.messages.length - 1) ?? 0;
@@ -167,7 +199,7 @@ export function compileTimeline(diagram: Diagram, scenarioIndex = 0): Timeline {
         const e = edgeFor(diagram, step.from, step.to);
         if (!e) return 0;
         push(travel, { kind: 'travel', edgeId: e.id, reverse: e.reverse, ...(step.label ? { label: step.label } : {}) });
-        actions.push({ start: t + travel, end: t + travel + scale(BASE.pulse), step: stepIndex, action: { kind: 'pulse', node: step.to } });
+        actions.push({ start: t + travel, end: t + travel + scale(BASE.pulse), step: stepIndex, action: { kind: 'pulse', node: step.to, arrival: true } });
         return travel;
       }
       case 'state':
@@ -214,7 +246,7 @@ export function compileTimeline(diagram: Diagram, scenarioIndex = 0): Timeline {
   for (const step of scenario.steps) {
     const index = steps.length;
     const dur = schedule(step, t, index);
-    steps.push({ start: t, end: t + dur, label: describe(step), line: step.line });
+    steps.push({ start: t, end: t + dur, label: describe(step, name), line: step.line });
     t += dur;
   }
   return {
@@ -223,6 +255,7 @@ export function compileTimeline(diagram: Diagram, scenarioIndex = 0): Timeline {
     actions,
     steps,
     initialValues: diagram.kind === 'array' ? diagram.values : [],
+    speed,
   };
 }
 
@@ -249,8 +282,14 @@ export interface Frame {
   tokens: Array<{ edgeId: string; progress: number; reverse: boolean; label?: string }>;
   notes: Array<{ target?: string; text: string; opacity: number }>;
   caption?: string;
+  /** Node → how far the glow of its current state has risen (0..1). */
+  nodeGlow?: Record<string, number>;
+  /** Edge → glow (0..1): rises as it is first travelled, then settles at half. */
+  edgeGlow?: Record<string, number>;
   /** Sequence: message index → draw progress (0..1). Missing = not yet sent. */
   messages: Record<number, number>;
+  /** Sequence: messages of steps before the latest one that has started. The others that have started are current. */
+  earlier?: Record<number, true>;
   revealed: Record<string, true>;
   array?: {
     items: ArrayItem[];
@@ -284,6 +323,12 @@ export function frameAt(timeline: Timeline, t: number): Frame {
     messages: {},
     revealed: {},
   };
+  const nodeGlow: Record<string, number> = {};
+  const edgeGlow: Record<string, number> = {};
+  frame.nodeGlow = nodeGlow;
+  frame.edgeGlow = edgeGlow;
+  const rise = GLOW.edgeRise / (timeline.speed ?? 1);
+  const fall = GLOW.edgeFall / (timeline.speed ?? 1);
   const isArray = timeline.initialValues.length > 0;
   const items = new Map<number, ArrayItem>();
   const slotOf: number[] = [];
@@ -295,6 +340,11 @@ export function frameAt(timeline: Timeline, t: number): Frame {
     frame.array = { items: [], marks: {}, compare: null, pointers: {} };
   }
   const notes = new Map<string, { target?: string; text: string; start: number }>();
+  /** Sequence: the messages that have started, each with its step; steps come in order. */
+  const sent: Array<[number, number]> = [];
+
+  /** Node → when the glow shown on it began, if a move's arrival gave it. */
+  const arrived: Record<string, number> = {};
 
   for (const a of timeline.actions) {
     // An action starting exactly at t belongs to the next step (except at 0),
@@ -305,7 +355,10 @@ export function frameAt(timeline: Timeline, t: number): Frame {
     if (a.start < t) frame.stepIndex = Math.max(frame.stepIndex, a.step);
     const act = a.action;
     switch (act.kind) {
-      case 'travel':
+      case 'travel': {
+        const reached = clamp01((Math.min(t, a.end) - a.start) / rise);
+        const settled = reached - (reached - Math.min(reached, 0.5)) * clamp01((t - a.end) / fall);
+        edgeGlow[act.edgeId] = Math.max(edgeGlow[act.edgeId] ?? 0, settled);
         if (running) {
           frame.tokens.push({ edgeId: act.edgeId, progress: easeInOut(p), reverse: act.reverse, ...(act.label ? { label: act.label } : {}) });
           frame.activeEdges[act.edgeId] = 1;
@@ -313,11 +366,20 @@ export function frameAt(timeline: Timeline, t: number): Frame {
           frame.visitedEdges[act.edgeId] = true;
         }
         break;
+      }
       case 'state':
+        // A repeated state keeps its glow; a new one rises from nothing.
+        nodeGlow[act.node] = frame.nodeStates[act.node] === act.state ? Math.max(nodeGlow[act.node] ?? 0, p) : p;
         frame.nodeStates[act.node] = act.state;
+        // A mark shows at once: the glow of a move that arrived before it goes as the mark rises.
+        // Working glows with that same light, so it keeps it.
+        if (act.state !== 'active' && arrived[act.node]! <= a.start) frame.pulses[act.node]! *= 1 - p;
         break;
       case 'pulse':
-        if (running) frame.pulses[act.node] = Math.sin(p * Math.PI);
+        if (running) {
+          frame.pulses[act.node] = Math.sin(p * Math.PI);
+          arrived[act.node] = act.arrival ? a.start : Infinity;
+        }
         break;
       case 'note':
         notes.set(act.target ?? '', { ...(act.target ? { target: act.target } : {}), text: act.text, start: a.start });
@@ -328,6 +390,8 @@ export function frameAt(timeline: Timeline, t: number): Frame {
       case 'reset':
         frame.nodeStates = {};
         frame.visitedEdges = {};
+        for (const key of Object.keys(nodeGlow)) delete nodeGlow[key];
+        for (const key of Object.keys(edgeGlow)) delete edgeGlow[key];
         notes.clear();
         if (frame.array) {
           frame.array.marks = {};
@@ -336,6 +400,7 @@ export function frameAt(timeline: Timeline, t: number): Frame {
         break;
       case 'message':
         frame.messages[act.index] = easeInOut(p);
+        sent.push([act.index, a.step]);
         break;
       case 'reveal':
         frame.revealed[act.id] = true;
@@ -382,6 +447,8 @@ export function frameAt(timeline: Timeline, t: number): Frame {
         break;
     }
   }
+  const latest = sent[sent.length - 1]?.[1];
+  for (const [index, step] of sent) if (step < latest!) (frame.earlier ??= {})[index] = true;
   for (const n of notes.values()) {
     frame.notes.push({ ...(n.target ? { target: n.target } : {}), text: n.text, opacity: clamp01((t - n.start) / 250) });
   }

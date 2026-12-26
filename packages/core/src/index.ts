@@ -10,7 +10,8 @@
  */
 export * from './model.js';
 export * from './errors.js';
-export { parse, parseStrict, type ParseResult } from './parser/index.js';
+export { parse, parseStrict, parseWithPositions, type ParseResult, type PositionedParseResult } from './parser/index.js';
+export type * from './parser/positions.js';
 export { layout } from './layout/index.js';
 export type * from './layout/types.js';
 export { pointAt, routeToPath, measure, lineWidth, nodeSize } from './layout/index.js';

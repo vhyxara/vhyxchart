@@ -1,7 +1,11 @@
 import type { FlowDiagram, FlowNode, NodeShape } from '../model.js';
 import { measure } from './text.js';
 import { routeToPath, pointAt, smoothRoute, type Point, type Route, type Rect } from './geometry.js';
-import type { FlowLayout, LaidOutEdge, LaidOutGroup, LaidOutNode } from './types.js';
+import { layoutGroups } from './groups.js';
+import { isotonic } from './isotonic.js';
+import { isBoxShape, lookBox, CLASSIC_SIZES } from './look-box.js';
+import { slot } from '../looks/slot.js';
+import type { FlowLayout, LaidOutEdge, LaidOutNode } from './types.js';
 
 /** Layout constants shared with the renderer. */
 export const FONT_SIZE = 14;
@@ -19,7 +23,7 @@ const SPACING = {
   relaxed: { node: 64, rank: 92 },
 } as const;
 
-interface VNode {
+export interface VNode {
   id: string;
   /** Size across the rank (x in TB space). */
   w: number;
@@ -33,8 +37,24 @@ interface VNode {
   shape?: NodeShape;
 }
 
-/** Visual size of a node from its label and shape. */
+/** Visual size of a node from its label, shape and look settings. */
 export function nodeSize(node: FlowNode): { width: number; height: number; lines: string[] } {
+  const look = node.look;
+  const size = look?.size ?? 'normal';
+  // An accent alone changes colour only.
+  if (look && (look.icon || look.badge || size !== 'normal')) {
+    if (isBoxShape(node.shape)) {
+      const b = lookBox(node, false);
+      return { width: b.width, height: b.height, lines: b.lines };
+    }
+    const s = standardSize(node);
+    const scale = CLASSIC_SIZES[size].font / FONT_SIZE;
+    return { width: Math.round(s.width * scale), height: Math.round(s.height * scale), lines: s.lines };
+  }
+  return standardSize(node);
+}
+
+function standardSize(node: FlowNode): { width: number; height: number; lines: string[] } {
   if (node.shape === 'start') return { width: 18, height: 18, lines: [] };
   if (node.shape === 'end') return { width: 22, height: 22, lines: [] };
   const box = measure(node.label, FONT_SIZE, MAX_LABEL_WIDTH);
@@ -79,24 +99,6 @@ export function nodeSize(node: FlowNode): { width: number; height: number; lines
   return { width: Math.round(width), height: Math.round(height), lines: box.lines };
 }
 
-/** Pool-adjacent-violators: minimise Σw(y−t)² subject to y non-decreasing. */
-function isotonic(targets: number[], weights: number[]): number[] {
-  const blocks: Array<{ value: number; weight: number; count: number }> = [];
-  for (let i = 0; i < targets.length; i++) {
-    blocks.push({ value: targets[i] as number, weight: weights[i] as number, count: 1 });
-    while (blocks.length > 1) {
-      const b = blocks[blocks.length - 1] as { value: number; weight: number; count: number };
-      const a = blocks[blocks.length - 2] as { value: number; weight: number; count: number };
-      if (a.value <= b.value) break;
-      const weight = a.weight + b.weight;
-      blocks.splice(blocks.length - 2, 2, { value: (a.value * a.weight + b.value * b.weight) / weight, weight, count: a.count + b.count });
-    }
-  }
-  const out: number[] = [];
-  for (const b of blocks) for (let k = 0; k < b.count; k++) out.push(b.value);
-  return out;
-}
-
 function countCrossings(layers: VNode[][], edgesByUpper: Map<string, string[]>): number {
   let crossings = 0;
   for (let r = 0; r < layers.length - 1; r++) {
@@ -133,7 +135,8 @@ export function layoutFlow(diagram: FlowDiagram): FlowLayout {
   const titleHeight = diagram.config.title ? 36 : 0;
 
   // ── Sizes ───────────────────────────────────────────────
-  const sizes = new Map(diagram.nodes.map((n) => [n.id, nodeSize(n)]));
+  const neon = diagram.config.look === 'neon' ? slot.neon : undefined;
+  const sizes = new Map(diagram.nodes.map((n) => [n.id, neon ? neon.neonNodeSize(n, () => standardSize(n), horizontal) : nodeSize(n)]));
   const v = new Map<string, VNode>();
   diagram.nodes.forEach((n, idx) => {
     const s = sizes.get(n.id) as { width: number; height: number };
@@ -275,6 +278,8 @@ export function layoutFlow(diagram: FlowDiagram): FlowLayout {
     layer.sort((a, b) => (bestOrder.get(a.id) as number) - (bestOrder.get(b.id) as number));
     layer.forEach((n, i) => (n.order = i));
   }
+
+  if (neon) return neon.layoutNeon(diagram, { v, layers, chains, reversed, sizes });
 
   // ── Coordinates across ranks (isotonic regression) ───────
   const sep = (a: VNode, b: VNode): number => {
@@ -442,38 +447,7 @@ export function layoutFlow(diagram: FlowDiagram): FlowLayout {
   }
 
   // ── Groups ───────────────────────────────────────────────
-  const depthOf = (id: string): number => {
-    let d = 0;
-    let g = diagram.groups.find((x) => x.id === id);
-    while (g?.parent !== undefined) {
-      d++;
-      g = diagram.groups.find((x) => x.id === g?.parent);
-    }
-    return d;
-  };
-  const groupRects = new Map<string, Rect>();
-  const byDepth = [...diagram.groups].sort((a, b) => depthOf(b.id) - depthOf(a.id));
-  for (const g of byDepth) {
-    const members: Rect[] = [];
-    for (const n of laidNodes.values()) {
-      if (n.node.group === g.id) members.push({ x: n.x - n.width / 2, y: n.y - n.height / 2, width: n.width, height: n.height });
-    }
-    for (const child of diagram.groups.filter((c) => c.parent === g.id)) {
-      const r = groupRects.get(child.id);
-      if (r) members.push(r);
-    }
-    if (members.length === 0) continue;
-    const minX = Math.min(...members.map((m) => m.x)) - GROUP_PAD;
-    const minY = Math.min(...members.map((m) => m.y)) - GROUP_PAD - GROUP_LABEL;
-    const maxX = Math.max(...members.map((m) => m.x + m.width)) + GROUP_PAD;
-    const maxY = Math.max(...members.map((m) => m.y + m.height)) + GROUP_PAD;
-    const labelW = measure(g.label, LABEL_FONT_SIZE, 400).width + GROUP_PAD * 2;
-    groupRects.set(g.id, { x: minX, y: minY, width: Math.max(maxX - minX, labelW), height: maxY - minY });
-  }
-  const groups: LaidOutGroup[] = diagram.groups
-    .filter((g) => groupRects.has(g.id))
-    .map((g) => ({ id: g.id, label: g.label, rect: groupRects.get(g.id) as Rect, depth: depthOf(g.id), classes: g.classes }))
-    .sort((a, b) => a.depth - b.depth);
+  const groups = layoutGroups(diagram, laidNodes.values(), GROUP_PAD, GROUP_LABEL, LABEL_FONT_SIZE);
 
   // ── Normalise into the viewport ─────────────────────────
   const boxes: Rect[] = [

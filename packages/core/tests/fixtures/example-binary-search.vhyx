@@ -1,0 +1,20 @@
+array Binary search for 23
+  values 2 5 8 12 16 23 38 56 72 91
+  pointer lo 0
+  pointer hi 9
+  pointer mid 4
+  mark 4 active
+  unmark 4
+  mark 0,1,2,3,4 skipped
+  pointer lo 5
+  pointer hi 9
+  pointer mid 7
+  mark 7 active
+  unmark 7
+  mark 7,8,9 skipped
+  pointer lo 5
+  pointer hi 6
+  pointer mid 5
+  mark 5 active
+  mark 5 done
+  note "Found 23 at index 5"

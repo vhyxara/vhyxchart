@@ -1,0 +1,10 @@
+flowchart TB
+  api[Orders API] --> bus{{Event bus}}
+  bus --> billing[Billing] & stock[Inventory] & email[Email] & analytics[(Warehouse)]
+
+scenario order.created
+  api -> bus : order.created
+  bus -> billing & stock & email & analytics
+  billing, stock, email are done
+  analytics is active
+  note analytics : batched every 5 min

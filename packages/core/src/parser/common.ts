@@ -1,5 +1,6 @@
 import { ChartErrorCode, type Diagnostic } from '../errors.js';
 import { DEFAULT_CONFIG, type DiagramConfig, type NodeState } from '../model.js';
+import { trimmed, type SettingsPosition } from './positions.js';
 
 /** A logical source line. */
 export interface SourceLine {
@@ -9,6 +10,8 @@ export interface SourceLine {
   text: string;
   /** Leading whitespace width (for readability only — the grammar is not indentation-sensitive). */
   indent: number;
+  /** Offset of `text` in the original source. */
+  at: number;
 }
 
 /** Shared diagnostic sink. */
@@ -41,8 +44,12 @@ function stripComment(raw: string): string {
 }
 
 /** Splits on `;` outside quotes and brackets (Mermaid allows `A-->B; B-->C`). */
-function splitStatements(text: string): string[] {
-  const out: string[] = [];
+function splitStatements(text: string): Array<{ text: string; at: number }> {
+  const out: Array<{ text: string; at: number }> = [];
+  const add = (from: number, to: number): void => {
+    const part = text.slice(from, to);
+    if (part.trim() !== '') out.push({ text: part.trim(), at: from + part.length - part.trimStart().length });
+  };
   let depth = 0;
   let quote = false;
   let start = 0;
@@ -53,18 +60,22 @@ function splitStatements(text: string): string[] {
     if (ch === '[' || ch === '(' || ch === '{') depth++;
     else if (ch === ']' || ch === ')' || ch === '}') depth = Math.max(0, depth - 1);
     else if (ch === ';' && depth === 0) {
-      out.push(text.slice(start, i));
+      add(start, i);
       start = i + 1;
     }
   }
-  out.push(text.slice(start));
-  return out.map((s) => s.trim()).filter((s) => s.length > 0);
+  add(start, text.length);
+  return out;
 }
 
 /** Result of splitting frontmatter from the body. */
 export interface Preprocessed {
   config: DiagramConfig;
   lines: SourceLine[];
+  /** 1-based line of the `look` setting, for diagnostics. */
+  lookLine?: number;
+  /** Where the settings block is written, when there is a closed one. */
+  settings?: SettingsPosition;
 }
 
 const BOOL: Record<string, boolean> = { true: true, yes: true, on: true, false: false, no: false, off: false };
@@ -79,6 +90,13 @@ export function applyConfig(config: DiagramConfig, key: string, value: string, l
     case 'theme':
       if (v === 'light' || v === 'dark' || v === 'auto') config.theme = v;
       else diags.warn(ChartErrorCode.BAD_FRONTMATTER, line, `Unknown theme "${v}"`, 'Use light, dark or auto.');
+      return;
+    case 'look':
+      if (v === 'neon') config.look = v;
+      else {
+        delete config.look;
+        diags.warn(ChartErrorCode.BAD_LOOK, line, `Unknown look "${v}"`, 'Use look: neon, or remove the line.');
+      }
       return;
     case 'speed': {
       const n = Number(v);
@@ -115,8 +133,19 @@ export function applyConfig(config: DiagramConfig, key: string, value: string, l
  */
 export function preprocess(source: string, diags: Diagnostics): Preprocessed {
   const config: DiagramConfig = { ...DEFAULT_CONFIG };
-  const raw = source.replace(/\r\n?/g, '\n').split('\n');
+  // Lines and the line endings between them, so offsets refer to the original text.
+  const pieces = source.split(/(\r\n?|\n)/);
+  const raw: string[] = [];
+  const offsets: number[] = [];
+  for (let k = 0, at = 0; k < pieces.length; k += 2) {
+    raw.push(pieces[k] ?? '');
+    offsets.push(at);
+    at += (pieces[k] ?? '').length + (pieces[k + 1] ?? '').length;
+  }
+  const whole = (i: number): { start: number; end: number } => trimmed(raw[i] ?? '', offsets[i] ?? 0, 0, (raw[i] ?? '').length);
+  let settings: SettingsPosition | undefined;
   let start = 0;
+  let lookLine: number | undefined;
   while (start < raw.length && (raw[start] ?? '').trim() === '') start++;
   if ((raw[start] ?? '').trim() === '---') {
     let end = start + 1;
@@ -124,6 +153,7 @@ export function preprocess(source: string, diags: Diagnostics): Preprocessed {
     if (end >= raw.length) {
       diags.error(ChartErrorCode.BAD_FRONTMATTER, start + 1, 'Frontmatter is not closed', 'Add a line containing only --- after the settings.');
     } else {
+      settings = { range: { start: whole(start).start, end: whole(end).end }, entries: [] };
       for (let i = start + 1; i < end; i++) {
         const text = raw[i] ?? '';
         if (text.trim() === '' || text.trim().startsWith('#')) continue;
@@ -133,6 +163,9 @@ export function preprocess(source: string, diags: Diagnostics): Preprocessed {
           continue;
         }
         applyConfig(config, text.slice(0, colon), text.slice(colon + 1), i + 1, diags);
+        const base = offsets[i] ?? 0;
+        settings.entries.push({ range: whole(i), key: trimmed(text, base, 0, colon), value: trimmed(text, base, colon + 1, text.length) });
+        if (text.slice(0, colon).trim().toLowerCase() === 'look') lookLine = i + 1;
       }
       start = end + 1;
     }
@@ -147,9 +180,10 @@ export function preprocess(source: string, diags: Diagnostics): Preprocessed {
     const text = stripComment(original).trim();
     if (text === '') continue;
     const indent = original.length - trimmedStart.length;
-    for (const statement of splitStatements(text)) lines.push({ line: i + 1, text: statement, indent });
+    const base = (offsets[i] ?? 0) + indent;
+    for (const statement of splitStatements(text)) lines.push({ line: i + 1, text: statement.text, indent, at: base + statement.at });
   }
-  return { config, lines };
+  return { config, lines, ...(lookLine !== undefined ? { lookLine } : {}), ...(settings ? { settings } : {}) };
 }
 
 /**

@@ -12,6 +12,17 @@ scenario two
   b is error`;
 
 describe('player (DOM)', () => {
+  it('shows box names, not ids, in the caption as the story plays', () => {
+    const host = document.createElement('div');
+    const p = createPlayer(host, 'flowchart LR\n  x1[Web app] --> x2[Auth service]\nscenario one\n  x1 -> x2 : log in\n  x2 is done', { autoplay: false });
+    const caption = (): string => host.querySelector('.vc-caption')!.textContent!;
+    p.step(1);
+    expect(caption()).toBe('Web app → Auth service: log in');
+    p.step(1);
+    expect(caption()).toBe('Auth service is done');
+    p.destroy();
+  });
+
   it('mounts an SVG, controls and caption', () => {
     const host = document.createElement('div');
     document.body.append(host);
@@ -156,5 +167,17 @@ describe('player (DOM)', () => {
     defineElement();
     document.body.innerHTML = '<vhyx-chart autoplay="false">flowchart\n a --> b</vhyx-chart>';
     expect(document.querySelector('vhyx-chart svg.vc')).not.toBeNull();
+  });
+
+  it('labels the button "Play" again when a story runs to its end', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+    const host = document.createElement('div');
+    const p = createPlayer(host, SRC, { autoplay: true, loop: false, speed: 1000, pauseOffscreen: false });
+    for (let now = 100; frames.length && now < 5000; now += 100) frames.shift()!(now);
+    expect(p.playing).toBe(false);
+    expect(host.querySelector('[data-primary]')!.getAttribute('aria-label')).toBe('Play');
+    p.destroy();
+    vi.restoreAllMocks();
   });
 });

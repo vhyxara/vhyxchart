@@ -42,6 +42,17 @@ import { VhyxChartStatic } from "@vhyxchart/react/static";
 <VhyxChartStatic source={source} animated />
 ```
 
+## Neon look
+
+For diagrams with `look: neon`, register the look once. Use this package's entry, not the core's:
+
+```tsx
+import { neon, registerLook } from "@vhyxchart/react/neon";
+registerLook(neon);
+```
+
+Call it in a client module for `<VhyxChart>`, and in the server module for `VhyxChartStatic`.
+
 ## Custom controls
 
 ```tsx

@@ -1,0 +1,29 @@
+sequenceDiagram
+  actor U as User
+  participant A as App
+  database D as Store
+  autonumber
+  U->>A: open
+  activate A
+  A-->>D: read
+  D--)A: later
+  A-xD: lost
+  A->D: plain
+  A-->D: dotted
+  A->>A: think
+  note over A,D: a note
+  loop every minute
+    A-)D: ping
+  end
+  alt ok
+    D-->>A: yes
+  else no
+    D-->>A: no
+  end
+  par one
+    A->>D: x
+  and two
+    A->>U: y
+  end
+  deactivate A
+  wait 1s

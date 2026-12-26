@@ -22,6 +22,8 @@ export interface LaidOutEdge {
   path: string;
   label?: { lines: string[]; x: number; y: number; width: number; height: number };
   edge: FlowEdge;
+  /** `look: neon` only: edges with the same value run along one trunk. */
+  shared?: string;
 }
 
 /** A positioned subgraph box. */
@@ -31,6 +33,8 @@ export interface LaidOutGroup {
   rect: Rect;
   depth: number;
   classes: string[];
+  /** `look: neon` only: where the title starts, chosen so that no line crosses it. */
+  titleX?: number;
 }
 
 /** Complete flow layout. */
@@ -43,6 +47,8 @@ export interface FlowLayout {
   groups: LaidOutGroup[];
   titleHeight: number;
   horizontal: boolean;
+  /** Set when the diagram was laid out for a look other than the standard one. */
+  look?: 'neon';
 }
 
 /** Sequence layout. */

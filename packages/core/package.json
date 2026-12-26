@@ -1,6 +1,6 @@
 {
   "name": "@vhyxchart/core",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "VhyxChart engine — parse Markdown-friendly diagram text, lay it out, and render animated SVG. Zero dependencies, works in Node and the browser.",
   "keywords": [
     "vhyxchart",
@@ -40,6 +40,16 @@
       "import": "./dist/browser.js",
       "default": "./dist/browser.js"
     },
+    "./neon": {
+      "types": "./dist/neon.d.ts",
+      "import": "./dist/neon.js",
+      "default": "./dist/neon.js"
+    },
+    "./look": {
+      "types": "./dist/look-entry.d.ts",
+      "import": "./dist/look-entry.js",
+      "default": "./dist/look-entry.js"
+    },
     "./vhyxchart.global.js": "./dist/vhyxchart.global.js",
     "./package.json": "./package.json"
   },
@@ -48,7 +58,7 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/bundle-browser.mjs",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node scripts/bundle-browser.mjs",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

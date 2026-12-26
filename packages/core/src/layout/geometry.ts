@@ -110,3 +110,79 @@ export function straightRoute(a: Point, b: Point): Route {
     ],
   };
 }
+
+const lerp = (a: Point, b: Point, t: number): Point => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
+/**
+ * Straight segments through `points` with rounded corners. `startReserve` and
+ * `endReserve` keep that much of the first and last segment straight (for heads).
+ * Corners for which `square` returns true stay sharp.
+ */
+export function roundedRoute(points: readonly Point[], radius: number, startReserve = 0, endReserve = 0, square?: (p: Point) => boolean): Route {
+  // Drop repeated points and points in the middle of a straight run.
+  const pts: Point[] = [];
+  for (const p of points) {
+    const b = pts[pts.length - 1];
+    if (b && Math.hypot(p.x - b.x, p.y - b.y) < 0.01) continue;
+    const a = pts[pts.length - 2];
+    if (a && b && Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) < 0.01) pts.pop();
+    pts.push(p);
+  }
+  const segments: Cubic[] = [];
+  let from = pts[0] as Point;
+  const line = (to: Point): void => {
+    if (Math.hypot(to.x - from.x, to.y - from.y) >= 0.01) segments.push(straightRoute(from, to).segments[0] as Cubic);
+    from = to;
+  };
+  for (let i = 1; i + 1 < pts.length; i++) {
+    const a = pts[i - 1] as Point;
+    const p = pts[i] as Point;
+    const b = pts[i + 1] as Point;
+    if (square?.(p)) {
+      line(p);
+      continue;
+    }
+    const before = Math.hypot(p.x - a.x, p.y - a.y);
+    const after = Math.hypot(b.x - p.x, b.y - p.y);
+    const room = (length: number, isEnd: boolean, reserve: number): number => (isEnd ? Math.max(4, length - reserve) : length / 2);
+    const k = Math.min(radius, room(before, i === 1, startReserve), room(after, i === pts.length - 2, endReserve), before, after);
+    const enter = lerp(p, a, k / before);
+    const leave = lerp(p, b, k / after);
+    line(enter);
+    // 0.5523 makes a cubic follow a quarter circle.
+    segments.push({ p0: enter, c1: lerp(enter, p, 0.5523), c2: lerp(leave, p, 0.5523), p1: leave });
+    from = leave;
+  }
+  if (pts.length > 1) line(pts[pts.length - 1] as Point);
+  return { segments };
+}
+
+/** The route without its last `distance` units. */
+export function trimEnd(route: Route, distance: number): Route {
+  const segments = [...route.segments];
+  let left = distance;
+  while (left > 0 && segments.length > 0) {
+    const s = segments[segments.length - 1] as Cubic;
+    const { total } = sampleRoute({ segments: [s] });
+    if (total <= left && segments.length > 1) {
+      segments.pop();
+      left -= total;
+      continue;
+    }
+    // De Casteljau split, keeping the first part.
+    const t = total > 0 ? Math.max(0.02, 1 - left / total) : 1;
+    const a = lerp(s.p0, s.c1, t);
+    const b = lerp(s.c1, s.c2, t);
+    const c = lerp(s.c2, s.p1, t);
+    const d = lerp(a, b, t);
+    const e = lerp(b, c, t);
+    segments[segments.length - 1] = { p0: s.p0, c1: a, c2: d, p1: lerp(d, e, t) };
+    break;
+  }
+  return { segments };
+}
+
+/** The route walked from its end to its start. */
+export function reverseRoute(route: Route): Route {
+  return { segments: [...route.segments].reverse().map((s) => ({ p0: s.p1, c1: s.c2, c2: s.c1, p1: s.p0 })) };
+}

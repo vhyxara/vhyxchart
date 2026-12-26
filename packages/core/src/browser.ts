@@ -7,10 +7,10 @@
  *     autoRender();
  *   </script>
  */
-import { createPlayer, type Player, type PlayerOptions } from './player.js';
+import { createPlayer, type Player, type PlayerOptions } from './player/index.js';
 
 export * from './index.js';
-export { createPlayer, type Player, type PlayerOptions, type PlayerEvents, type PlayerSlot } from './player.js';
+export { createPlayer, type Player, type PlayerOptions, type PlayerEvents, type PlayerSlot } from './player/index.js';
 
 const SELECTOR = 'pre > code.language-vhyx, pre > code.language-vhyxchart, pre.language-vhyx, pre.language-vhyxchart, .vhyxchart[data-source], div.vhyxchart:not([data-vc-mounted])';
 

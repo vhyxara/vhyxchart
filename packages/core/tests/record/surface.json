@@ -1,0 +1,108 @@
+{
+  "index": [
+    "BUILTIN_CLASSES",
+    "ChartErrorCode",
+    "DEFAULT_CONFIG",
+    "STATE_COLORS",
+    "VhyxChartError",
+    "baseCss",
+    "bottomBand",
+    "compileTimeline",
+    "easeInOut",
+    "esc",
+    "extractBlocks",
+    "finalFrame",
+    "frameAt",
+    "hashId",
+    "layout",
+    "lineWidth",
+    "measure",
+    "nodeSize",
+    "parse",
+    "parseStrict",
+    "parseWithPositions",
+    "pointAt",
+    "render",
+    "renderAnimatedSvg",
+    "renderDynamic",
+    "renderMarkdown",
+    "renderSvg",
+    "routeToPath",
+    "traceArray",
+    "viewHeight"
+  ],
+  "browser": [
+    "BUILTIN_CLASSES",
+    "ChartErrorCode",
+    "DEFAULT_CONFIG",
+    "STATE_COLORS",
+    "VhyxChartError",
+    "autoRender",
+    "baseCss",
+    "bottomBand",
+    "compileTimeline",
+    "createPlayer",
+    "defineElement",
+    "easeInOut",
+    "esc",
+    "extractBlocks",
+    "finalFrame",
+    "frameAt",
+    "hashId",
+    "layout",
+    "lineWidth",
+    "measure",
+    "nodeSize",
+    "parse",
+    "parseStrict",
+    "parseWithPositions",
+    "pointAt",
+    "render",
+    "renderAnimatedSvg",
+    "renderDynamic",
+    "renderMarkdown",
+    "renderSvg",
+    "routeToPath",
+    "traceArray",
+    "viewHeight"
+  ],
+  "look": [
+    "CLASS_ACCENTS",
+    "ICONS",
+    "LOOK_KEYS",
+    "NEON_ACCENTS",
+    "iconMarkup",
+    "lookHint",
+    "lookValue"
+  ],
+  "neon": [
+    "neon",
+    "registerLook"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js",
+      "default": "./dist/browser.js"
+    },
+    "./neon": {
+      "types": "./dist/neon.d.ts",
+      "import": "./dist/neon.js",
+      "default": "./dist/neon.js"
+    },
+    "./look": {
+      "types": "./dist/look-entry.d.ts",
+      "import": "./dist/look-entry.js",
+      "default": "./dist/look-entry.js"
+    },
+    "./vhyxchart.global.js": "./dist/vhyxchart.global.js",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false
+}

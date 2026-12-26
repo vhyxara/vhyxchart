@@ -3,6 +3,7 @@ import type { ArrayLayout, FlowLayout, Layout, SequenceLayout } from '../layout/
 import { layout as computeLayout } from '../layout/index.js';
 import { compileTimeline, type Timeline, type TimedAction } from '../timeline/index.js';
 import { emptyFrame, esc, renderDynamic, renderSvg, shapeMarkup, type RenderHooks } from './svg.js';
+import { missingLook, neonFor } from '../looks/slot.js';
 
 /** Options for {@link renderAnimatedSvg}. */
 export interface AnimatedSvgOptions {
@@ -15,6 +16,8 @@ export interface AnimatedSvgOptions {
   hold?: number;
   /** Id prefix for defs. */
   id?: string;
+  /** Pad the picture evenly to this ratio; see `RenderOptions.aspect`. */
+  aspect?: number | string;
 }
 
 const f4 = (x: number): string => String(Math.round(x * 10000) / 10000);
@@ -38,7 +41,7 @@ function combine(diagram: Diagram, scenario: number | 'all'): Timeline {
     for (const s of tl.steps) steps.push({ ...s, start: s.start + offset, end: s.end + offset });
     offset += tl.duration;
   });
-  return { scenario: 'All scenarios', duration: offset, actions, steps, initialValues: parts[0]?.initialValues ?? [] };
+  return { scenario: 'All scenarios', duration: offset, actions, steps, initialValues: parts[0]?.initialValues ?? [], speed: parts[0]?.speed ?? 1 };
 }
 
 class Anim {
@@ -143,7 +146,7 @@ function flowParts(diagram: Diagram, l: FlowLayout, tl: Timeline, anim: Anim): {
       const changes = edgeChanges.get(id);
       const e = l.edges.find((x) => x.id === id);
       if (!changes || !e) return '';
-      return `<path d="${e.path}" style="fill:none;stroke:var(--vc-blue);stroke-width:2.2" opacity="0">${anim.discrete('opacity', '0', changes)}</path>`;
+      return `<path d="${e.path}" style="fill:none;stroke:var(--vc-active);stroke-width:2.2" opacity="0">${anim.discrete('opacity', '0', changes)}</path>`;
     },
   };
 
@@ -199,9 +202,12 @@ function sequenceParts(l: SequenceLayout, tl: Timeline, anim: Anim): { hooks: Re
       const a = msgTimes.get(i);
       const m = l.messages[i];
       if (!a || !m) return {};
-      const fade = anim.discrete('opacity', '0.14', [[a.start, '1']]);
+      const fade = anim.discrete('opacity', '0.3', [[a.start, '1']]);
+      // From the next step on, a grey copy of the line, head and all, stands where the line was.
+      const next = tl.steps[a.step + 1]?.start;
+      const past: [string, string] | undefined = next === undefined ? undefined : [anim.discrete('opacity', '1', [[next, '0']]), anim.discrete('opacity', '0', [[next, '1']])];
       const draw = m.message.stroke === 'solid' ? { pathAttrs: ' stroke-dasharray="1"', pathChildren: anim.ramp('stroke-dashoffset', '1', '0', a.start, a.end) } : {};
-      return { inner: fade, ...draw };
+      return { inner: fade, ...draw, ...(past ? { past } : {}) };
     },
     reveal: (id) => {
       const t = revealTimes.get(id);
@@ -323,15 +329,23 @@ function arrayParts(diagram: Diagram, l: ArrayLayout, tl: Timeline, anim: Anim):
  * writeFileSync('flow.svg', renderAnimatedSvg(parse(src).diagram));
  */
 export function renderAnimatedSvg(diagram: Diagram, options: AnimatedSvgOptions = {}): string {
+  // Said on the console; this function returns the SVG alone.
+  missingLook(diagram);
   const l = computeLayout(diagram);
   const tl = combine(diagram, options.scenario ?? 'all');
   if (tl.duration <= 0) {
-    return renderSvg(diagram, l, { ...(options.theme ? { theme: options.theme } : {}), ...(options.id ? { id: options.id } : {}) });
+    return renderSvg(diagram, l, {
+      ...(options.theme ? { theme: options.theme } : {}),
+      ...(options.id ? { id: options.id } : {}),
+      ...(options.aspect !== undefined ? { aspect: options.aspect } : {}),
+    });
   }
   const hold = options.hold ?? 1600;
   const anim = new Anim(tl.duration + hold, options.loop ?? diagram.config.loop);
   const parts =
-    l.kind === 'flow'
+    l.kind === 'flow' && l.look === 'neon'
+      ? neonFor().neonParts(diagram, l, tl, { total: anim.total, loop: anim.loop })
+      : l.kind === 'flow'
       ? flowParts(diagram, l, tl, anim)
       : l.kind === 'sequence'
         ? sequenceParts(l, tl, anim)
@@ -339,6 +353,7 @@ export function renderAnimatedSvg(diagram: Diagram, options: AnimatedSvgOptions 
   return renderSvg(diagram, l, {
     ...(options.theme ? { theme: options.theme } : {}),
     ...(options.id ? { id: options.id } : {}),
+    ...(options.aspect !== undefined ? { aspect: options.aspect } : {}),
     ambient: false,
     hooks: parts.hooks,
     extra: parts.extra,

@@ -1,0 +1,37 @@
+---
+title: Groups and a story
+---
+flowchart TB
+  subgraph web [Web]
+    ui[App] --> api[API]
+    subgraph inner [Inner]
+      api --> cache[(Cache)]
+    end
+  end
+  subgraph data [Data]
+    db[(Database)]
+  end
+  api --> db
+  db -.-> api
+  [*] --> ui
+  api --> [*]
+  classDef x icon:database,accent:green,size:small
+  class db x
+  style api icon:server,badge:terminal,size:main,accent:orange
+  scenario first
+    caption start
+    ui -> api : ask
+    together
+      api -> cache
+      api -> db : read
+    end
+    db is done
+    cache is error
+    api is active
+    note api : thinking
+    highlight ui
+    wait 500ms
+    reset
+  scenario second
+    ui -> api -> db
+    db is warning

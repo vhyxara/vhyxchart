@@ -1,0 +1,13 @@
+flowchart TB
+  a[Small one] --> b[Normal with a much longer name<br/>on two lines]
+  b --> c(Large)
+  c --> d[Badge only] --> e[Icon and badge] --> f{No icon here}
+  style a icon:bot,size:small
+  style b icon:server,accent:green
+  style c icon:database,size:main,badge:terminal,accent:orange
+  style d badge:terminal,size:small
+  style e icon:user,badge:terminal,accent:red
+  style f size:main,accent:purple
+  scenario s
+    a -> b
+    b is active
