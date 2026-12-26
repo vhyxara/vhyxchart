@@ -6,7 +6,7 @@ import type { Layout } from '../layout/types.js';
 import { compileTimeline, frameAt, type Timeline } from '../timeline/index.js';
 import { hashId, renderSvg } from '../render/svg.js';
 import { renderAnimatedSvg } from '../render/animate.js';
-import { isNeon, missingLook, slot } from '../looks/slot.js';
+import { isNeon, missingLook } from '../looks/slot.js';
 import { injectCss } from './styles.js';
 import type { PlayerOptions, PlayerEvents, Player } from './types.js';
 export { type PlayerSlot, type PlayerOptions, type PlayerEvents, type Player } from './types.js';

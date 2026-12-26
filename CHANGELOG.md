@@ -13,6 +13,7 @@ Changed
 - Plain diagrams, the player and exported SVG are black and white: "active" is no longer blue, and the dark
   background is `#0a0a0a`. Saved SVG files and picture snapshots will differ.
 - Captions use box names and everyday words ("Auth failed").
+- In a sequence story, earlier messages turn grey as it plays.
 - Theme the active state with `--vc-active` and `--vc-active-soft`.
 - Packages no longer ship source maps.
 

@@ -285,8 +285,8 @@ const source = traceArray('Bubble sort', [5, 1, 4, 2, 8], (a) => {
         <h2 id="themes">Themes</h2>
         <p><code>theme: auto</code> (default) follows the OS, and also <code>data-theme=&quot;dark&quot;</code> or <code>.dark</code> on the page. Force with <code>light</code> / <code>dark</code>.</p>
         <h2 id="css">CSS variables</h2>
-        <p>Each drawing carries its own stylesheet, so a rule on your page needs <code>!important</code> to replace a variable.</p>
-        <Code>{`.vc {
+        <p>Each drawing carries its own stylesheet, so a rule on your page needs <code>!important</code> to replace a variable. Neon drawings have colours of their own, which <code>:not(.vc-neon)</code> leaves alone.</p>
+        <Code>{`.vc:not(.vc-neon) {
   --vc-node-fill: var(--vhyx-color-surface) !important;   /* e.g. map to VhyxUI tokens */
   --vc-node-stroke: var(--vhyx-color-border) !important;
   --vc-active: var(--vhyx-color-info) !important;
@@ -348,7 +348,7 @@ npx vhyxchart check README.src.md docs/**/*.vhyx`}</Code>
         <p><strong>Cursor, VSCodium, Windsurf:</strong> open the Extensions view and search for <strong>VhyxChart</strong>, or install from <a href="https://open-vsx.org/extension/vhyxara/vhyxchart-vscode">Open VSX</a>.</p>
         <p>To build it from source instead:</p>
         <Code>{`pnpm --filter vhyxchart-vscode package
-code --install-extension packages/vscode/vhyxchart-vscode-0.1.1.vsix`}</Code>
+code --install-extension packages/vscode/vhyxchart-vscode-0.2.0.vsix`}</Code>
       </>
     ),
   },

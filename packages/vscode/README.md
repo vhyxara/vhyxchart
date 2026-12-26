@@ -38,5 +38,5 @@ scenario Request
 ```bash
 pnpm --filter vhyxchart-vscode build
 cd packages/vscode && npx @vscode/vsce package --no-dependencies
-code --install-extension vhyxchart-vscode-0.1.1.vsix
+code --install-extension vhyxchart-vscode-0.2.0.vsix
 ```

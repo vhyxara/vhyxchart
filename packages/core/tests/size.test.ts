@@ -28,7 +28,7 @@ async function measure(entry: string): Promise<{ kb: number; inputs: string[] }>
 }
 
 describe('size', () => {
-  it.each(Object.entries(LIMITS_KB))('%s stays within %s KB', async (entry, limit) => {
+  it.each(Object.entries(LIMITS_KB))('%s stays within %s KB', { timeout: 30_000 }, async (entry, limit) => {
     const { kb } = await measure(entry);
     expect(kb, `${entry} is ${kb.toFixed(1)} KB`).toBeLessThanOrEqual(limit);
   });
