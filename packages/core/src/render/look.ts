@@ -3,7 +3,8 @@ import type { FlowDiagram } from '../model.js';
 import type { LaidOutNode } from '../layout/types.js';
 import { CLASSIC_SIZES, isBoxShape, lookBox } from '../layout/look-box.js';
 import { iconMarkup } from '../icons/values.js';
-import { esc, shapeMarkup, textBlock } from './svg.js';
+import { shapeMarkup } from './shapes.js';
+import { esc, textBlock } from './text.js';
 
 /** Theme colours of the named accents. */
 const ACCENTS: ReadonlyMap<string, readonly [string, string]> = new Map([
