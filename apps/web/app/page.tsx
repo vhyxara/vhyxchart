@@ -48,7 +48,7 @@ const FEATURES = [
   { icon: <GitBranchIcon size={18} />, title: 'Animated on GitHub', text: 'SMIL-animated SVG plays inside README images — no JavaScript, no GIFs.' },
   { icon: <PuzzleIcon size={18} />, title: 'Bring existing diagrams', text: 'Flowcharts, sequence and state diagrams you already have render unchanged.' },
   { icon: <LifeBuoyIcon size={18} />, title: 'Helpful errors', text: 'Invalid text never crashes: you get the line, the problem and a suggestion.' },
-  { icon: <FeatherIcon size={18} />, title: 'Tiny and deterministic', text: '~30 KB gzipped, zero dependencies, identical output in Node and the browser.' },
+  { icon: <FeatherIcon size={18} />, title: 'Tiny and deterministic', text: '~45 KB gzipped, zero dependencies, identical output in Node and the browser.' },
 ];
 
 const HERO_SOURCE = EXAMPLES.find((e) => e.id === 'checkout')?.source ?? PIPELINE;

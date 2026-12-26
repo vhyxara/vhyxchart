@@ -27,7 +27,7 @@ scenario Save a profile
 
 | Package | What |
 |---|---|
-| `@vhyxchart/core` | Parser, layered layout, timeline, SVG + SMIL renderer, browser player, `<vhyx-chart>` element. Zero dependencies, ~30 KB gzip. |
+| `@vhyxchart/core` | Parser, layered layout, timeline, SVG + SMIL renderer, browser player, `<vhyx-chart>` element. Zero dependencies, ~45 KB gzip in the browser. |
 | `@vhyxchart/react` | `<VhyxChart>`, `useVhyxChart` (headless), `<VhyxChartStatic>` (server components) |
 | `@vhyxchart/cli` | `vhyxchart render` (.vhyx/.md → animated SVG), `html`, `check` |
 | [`vhyxchart-vscode`](https://marketplace.visualstudio.com/items?itemName=vhyxara.vhyxchart-vscode) | Markdown preview rendering, `.vhyx` language, live side preview, diagnostics, export |

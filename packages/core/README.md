@@ -13,7 +13,7 @@ a video, or export an animated SVG that plays on GitHub.
 npm install @vhyxchart/core
 ```
 
-Zero dependencies, about 30 KB gzipped, runs in Node and the browser.
+Zero dependencies, about 45 KB gzipped in the browser, runs in Node and the browser.
 
 ## Syntax
 
@@ -45,6 +45,19 @@ const { svg: animated } = render(source, { animated: true });   // self-playing 
 
 Invalid input never throws: `diagnostics` lists each problem with its line and a suggestion.
 Use `parseStrict()` in CI when you want errors to fail the build.
+
+## Neon look
+
+`look: neon` in a flowchart's settings block draws it with glowing lines on a dark canvas. The script-tag bundle
+includes it. Otherwise register it once, before the first drawing, wherever you draw:
+
+```js
+import { neon, registerLook } from "@vhyxchart/core/neon";
+registerLook(neon);
+```
+
+In a browser module without a bundler, import it from `https://unpkg.com/@vhyxchart/core/dist/neon.js`, next to
+`dist/browser.js`. Without the call the diagram is drawn plain, with a warning.
 
 ## In the browser
 
