@@ -188,6 +188,12 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
     emit('frame', frame);
   };
 
+  const showPlayButton = (): void => {
+    playBtn.innerHTML = ICONS.play;
+    playBtn.title = 'Play';
+    playBtn.setAttribute('aria-label', 'Play');
+  };
+
   const tick = (now: number): void => {
     raf = 0;
     if (!playing) return;
@@ -206,7 +212,7 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
           holdUntil = now + 1400;
         } else {
           playing = false;
-          playBtn.innerHTML = ICONS.play;
+          showPlayButton();
           emitState();
         }
       }
@@ -233,9 +239,7 @@ export function createPlayer(container: HTMLElement, source: string, options: Pl
     holdUntil = 0;
     if (raf && win) win.cancelAnimationFrame(raf);
     raf = 0;
-    playBtn.innerHTML = ICONS.play;
-    playBtn.title = 'Play';
-    playBtn.setAttribute('aria-label', 'Play');
+    showPlayButton();
     emitState();
   };
 

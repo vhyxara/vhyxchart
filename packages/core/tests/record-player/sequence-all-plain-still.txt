@@ -27,7 +27,7 @@ controls off: 40c4fe18bb20b432 playing=false time=6020 scenario=0 controls=false
 toggled: 5d3d53392ffb20f0 playing=true time=6352 scenario=0 controls=false events=d00af336091af30e
 seek before the start: 1c1291158411330c playing=true time=0 scenario=0 controls=false events=b471db931af285e2
 seek past the end: 7f1dfdf1e5353951 playing=true time=12040 scenario=0 controls=false events=32b1910a771b0b20
-new source with an error: f669bfc8c97f8e16 playing=false time=900 scenario=0 controls=false events=c9a72bab790e4829
-old source again: edc2bf88112cd485 playing=false time=900 scenario=0 controls=false events=c9a72bab790e4829
+new source with an error: be4c7ce95401509b playing=false time=900 scenario=0 controls=false events=c9a72bab790e4829
+old source again: ff98475615ae3406 playing=false time=900 scenario=0 controls=false events=c9a72bab790e4829
 toSvg: 1e4fac785b95926b 87542bd9a193950a
 destroyed: e3b0c44298fc1c14 playing=false time=900 scenario=0 controls=false events=c9a72bab790e4829
