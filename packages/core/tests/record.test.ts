@@ -52,6 +52,7 @@ function record(text: string): Record<string, string> {
   tl.steps.forEach((step, i) => (out[`step ${i}`] = both(index.renderSvg(diagram, lay, { id: 'r', frame: index.frameAt(tl, (step.start + step.end) / 2) }))));
   out['animated'] = both(index.renderAnimatedSvg(diagram, { id: 'r' }));
   out['animated all, light'] = both(index.renderAnimatedSvg(diagram, { id: 'r', scenario: 'all', theme: 'light' }));
+  out['renderMarkdown'] = both(index.renderMarkdown(`\`\`\`vhyx\n${text}\n\`\`\`\n`));
   out['render()'] = both(index.render(text, { id: 'r' }).svg);
 
   const host = document.createElement('div');

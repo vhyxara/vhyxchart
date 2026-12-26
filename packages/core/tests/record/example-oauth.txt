@@ -25,6 +25,7 @@ step 8: a9e7ca5c5136d812 css:c18374df9100b5fb
 step 9: 861fee1de6ffd656 css:c18374df9100b5fb
 animated: 1933c880238368be css:c18374df9100b5fb
 animated all, light: e8c11e8cae644d95 css:c18374df9100b5fb
+renderMarkdown: 6467ca46be12b5f3 css:c18374df9100b5fb
 render(): 678235e361b1d6a9 css:c18374df9100b5fb
 player 0: 71fdaa3182ec2534 css:f7622fd22b274d11
 player 1: 749f047cf3014c8d css:f7622fd22b274d11

@@ -5,7 +5,7 @@ import { measure } from '../layout/text.js';
 import type { Frame } from '../timeline/index.js';
 import { baseCss, BUILTIN_CLASSES } from './theme.js';
 import { classicLookCss, classicLookNode } from './look.js';
-import { isNeon, slot } from '../looks/slot.js';
+import { isNeon, neonFor } from '../looks/slot.js';
 
 /** Options for {@link renderSvg}. */
 export interface RenderOptions {
@@ -178,9 +178,10 @@ function scenarioHasBottomText(d: Diagram): boolean {
 }
 
 /** Extra height reserved under the diagram for captions and global notes. */
-export function bottomBand(d: Diagram): number {
+export function bottomBand(d: Diagram, l?: Layout): number {
   if (d.kind === 'sequence' || !scenarioHasBottomText(d)) return 0;
-  return isNeon(d) ? 80 : 44;
+  // With a layout at hand, what was laid out decides; it may differ from what is registered now.
+  return (l ? l.kind === 'flow' && l.look === 'neon' : isNeon(d)) ? 80 : 44;
 }
 
 // ── Flow ─────────────────────────────────────────────────
@@ -404,10 +405,10 @@ export function emptyFrame(): Frame {
  * caption. The live player replaces only this layer every animation frame.
  */
 export function renderDynamic(diagram: Diagram, l: Layout, frame: Frame): string {
-  const band = bottomBand(diagram);
+  const band = bottomBand(diagram, l);
   let out = '';
   const neon = l.kind === 'flow' && l.look === 'neon';
-  if (l.kind === 'flow') out += neon ? slot.neon!.renderNeonDynamic(l, frame, band) : renderFlowDynamic(l, frame, band);
+  if (l.kind === 'flow') out += neon ? neonFor().renderNeonDynamic(l, frame, band) : renderFlowDynamic(l, frame, band);
   else if (l.kind === 'sequence') out += renderSequenceDynamic(l, frame);
   else out += renderArrayDynamic(l, frame, band);
   if (frame.caption && l.kind !== 'sequence') {
@@ -418,12 +419,12 @@ export function renderDynamic(diagram: Diagram, l: Layout, frame: Frame): string
 
 /** Full viewBox height including the caption band. */
 export function viewHeight(diagram: Diagram, l: Layout): number {
-  return l.height + bottomBand(diagram);
+  return l.height + bottomBand(diagram, l);
 }
 
 /** Whether a diagram uses `look: neon` or any node look setting. */
-function usesLook(d: Diagram): boolean {
-  return d.kind === 'flow' && (isNeon(d) || d.nodes.some((n) => n.look !== undefined));
+function usesLook(d: Diagram, neon: boolean): boolean {
+  return d.kind === 'flow' && (neon || d.nodes.some((n) => n.look !== undefined));
 }
 
 function aspectRatio(aspect: number | string | undefined): number | null {
@@ -445,8 +446,8 @@ function aspectRatio(aspect: number | string | undefined): number | null {
  * const svg = renderSvg(diagram, layout(diagram), { theme: 'dark' });
  */
 export function renderSvg(diagram: Diagram, l: Layout, options: RenderOptions = {}): string {
-  const look = usesLook(diagram);
   const neon = diagram.kind === 'flow' && l.kind === 'flow' && l.look === 'neon';
+  const look = usesLook(diagram, neon);
   const theme = neon ? 'dark' : (options.theme ?? diagram.config.theme);
   // Drawings that differ in anything, the theme too, must differ in id: rules and arrow heads are found by it.
   const id = options.id ?? hashId(JSON.stringify([diagram, l, theme]));
@@ -467,14 +468,14 @@ export function renderSvg(diagram: Diagram, l: Layout, options: RenderOptions = 
       // Accent rules come first, so explicit `classDef` / `style` colours still win.
       if (look && !neon) css += classicLookCss(diagram, scope(id, false));
       css += flowScopedCss(diagram, scope(id, neon));
-      if (neon) css += slot.neon!.neonCss(scope(id, true), (l as FlowLayout).horizontal);
+      if (neon) css += neonFor().neonCss(scope(id, true), (l as FlowLayout).horizontal);
     }
     out += `<style>${css}</style>`;
   }
   if (!neon) out += markers(id, l.kind === 'sequence' && !!(options.frame || options.hooks));
   if (neon || options.background !== false) out += `<rect class="vc-bg" x="${x0}" y="${y0}" width="${n2(fullW)}" height="${n2(fullH)}" rx="0"/>`;
   if (title) out += `<text class="vc-title" x="${n2(l.width / 2)}" y="${neon ? 52 : 24}">${esc(title)}</text>`;
-  if (neon && l.kind === 'flow' && diagram.kind === 'flow') out += slot.neon!.renderNeonStructure(diagram, l, id, height, options.frame, options.hooks);
+  if (neon && l.kind === 'flow' && diagram.kind === 'flow') out += neonFor().renderNeonStructure(diagram, l, id, height, options.frame, options.hooks);
   else if (l.kind === 'flow' && diagram.kind === 'flow') out += renderFlowStructure(diagram, l, id, options.frame, options.hooks);
   else if (l.kind === 'sequence' && diagram.kind === 'sequence') out += renderSequenceStructure(l, id, diagram.autonumber, options.frame, options.hooks);
   else if (l.kind === 'array') out += renderArrayStructure(l, options.frame, options.hooks);

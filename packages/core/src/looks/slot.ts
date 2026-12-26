@@ -31,7 +31,16 @@ const asksForNeon = (d: Diagram): boolean => d.kind === 'flow' && d.config.look 
 /** Whether this diagram is drawn neon: it asks for it, and the look is registered. */
 export const isNeon = (d: Diagram): boolean => asksForNeon(d) && slot.neon !== undefined;
 
-const HOW = "import { neon, registerLook } from '@vhyxchart/core/neon'; registerLook(neon);";
+/**
+ * The look that draws a layout which was made neon. A layout can be made in one
+ * place (a server, a worker) and drawn in another, which must register it too.
+ */
+export function neonFor(): NeonLook {
+  if (!slot.neon) throw new Error(`VhyxChart: this layout was made with "look: neon", which is not registered here. Add: ${HOW}`);
+  return slot.neon;
+}
+
+const HOW = "import { neon, registerLook } from '@vhyxchart/core/neon' (in React, from '@vhyxchart/react/neon'); registerLook(neon);";
 
 let said = false;
 

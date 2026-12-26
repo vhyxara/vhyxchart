@@ -3,7 +3,7 @@ import type { ArrayLayout, FlowLayout, Layout, SequenceLayout } from '../layout/
 import { layout as computeLayout } from '../layout/index.js';
 import { compileTimeline, type Timeline, type TimedAction } from '../timeline/index.js';
 import { emptyFrame, esc, renderDynamic, renderSvg, shapeMarkup, type RenderHooks } from './svg.js';
-import { slot } from '../looks/slot.js';
+import { missingLook, neonFor } from '../looks/slot.js';
 
 /** Options for {@link renderAnimatedSvg}. */
 export interface AnimatedSvgOptions {
@@ -329,6 +329,8 @@ function arrayParts(diagram: Diagram, l: ArrayLayout, tl: Timeline, anim: Anim):
  * writeFileSync('flow.svg', renderAnimatedSvg(parse(src).diagram));
  */
 export function renderAnimatedSvg(diagram: Diagram, options: AnimatedSvgOptions = {}): string {
+  // Said on the console; this function returns the SVG alone.
+  missingLook(diagram);
   const l = computeLayout(diagram);
   const tl = combine(diagram, options.scenario ?? 'all');
   if (tl.duration <= 0) {
@@ -342,7 +344,7 @@ export function renderAnimatedSvg(diagram: Diagram, options: AnimatedSvgOptions 
   const anim = new Anim(tl.duration + hold, options.loop ?? diagram.config.loop);
   const parts =
     l.kind === 'flow' && l.look === 'neon'
-      ? slot.neon!.neonParts(diagram, l, tl, { total: anim.total, loop: anim.loop })
+      ? neonFor().neonParts(diagram, l, tl, { total: anim.total, loop: anim.loop })
       : l.kind === 'flow'
       ? flowParts(diagram, l, tl, anim)
       : l.kind === 'sequence'

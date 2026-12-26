@@ -40,6 +40,7 @@ step 23: 6aa1780114f40fda css:c18374df9100b5fb
 step 24: e3cb21795c59387a css:c18374df9100b5fb
 animated: 7f15d35d894404eb css:c18374df9100b5fb
 animated all, light: 394620f32c6b7c65 css:c18374df9100b5fb
+renderMarkdown: c788a0decd893bfc css:c18374df9100b5fb
 render(): b47c9ad3477f265a css:c18374df9100b5fb
 player 0: 0846ec77b057f850 css:f7622fd22b274d11
 player 1: d82eb014157b063b css:f7622fd22b274d11
