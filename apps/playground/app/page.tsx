@@ -4,9 +4,13 @@ import { MoonIcon, SunIcon, WorkflowIcon } from '@vhyxui/icons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parse, render, renderAnimatedSvg, type Diagnostic } from '@vhyxchart/core';
 import { VhyxChart } from '@vhyxchart/react';
+import { neon, registerLook } from '@vhyxchart/react/neon';
 import { EXAMPLES } from '@vhyxchart/examples';
 import { Alert, Button, HStack, Kbd, Select, Text, VhyxUIProvider, toast, type VhyxTheme } from '@vhyxui/react';
 import { DOCS, GITHUB, VHYXSEAL, VHYXUI } from '../components/links';
+
+// Whatever is typed here is drawn as it asks, `look: neon` too.
+registerLook(neon);
 
 const MAIN = [
   { label: 'Docs', href: `${DOCS}/docs/getting-started` },
